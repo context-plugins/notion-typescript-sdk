@@ -2,19 +2,19 @@
 
 # SDK map — Notion API (TypeScript)
 
-> A generated table of contents for this SDK. Consult this map and its sub-pages to learn signatures, request-field placement, error types and server wiring **by lookup**. Model shapes are *not* duplicated here — the map names the file declaring each type and the schema value exported beside it; read the shape there. The compiler is the backstop: a wrong name fails to build.
+> A generated table of contents for this SDK. Consult this map and its sub-pages to learn signatures, request-field placement, error types and server wiring **by lookup**. Model shapes and enum values are *not* duplicated here — the map names the file declaring each type and the schema value exported beside it; read the shape there. The compiler is the backstop: a wrong name fails to build.
 
 |  |  |
 | --- | --- |
 | SDK display name | Notion API |
 | Package | `notion-api` |
-| Package version | `2022-06-28` |
+| Package version | `0.1.0` |
 | API spec version | `2022-06-28` |
 | Import specifier | `notion-api` — the package root is the **only** entry. Deep imports (`notion-api/models/...`) do not resolve; the `exports` map exposes `.` and `./package.json` and nothing else |
 | Module format | dual ESM + CommonJS, as folder dialects (`dist/esm`, `dist/commonjs`), each with its own `package.json` marker. No `.mjs`, `.cjs`, `.d.mts` or `.d.cts` files exist |
-| Node floor | `>=20` (`engines.node`) |
+| Node floor | `>=20.3` (`engines.node`) |
 | TypeScript floor | a resolver that reads `exports` (4.7+), plus whatever the pinned `zod` requires — `zod@4` needs 5.5 or later. The public `.d.ts` chain reaches `zod/v4-mini`, so this is a real constraint rather than a build-tool version |
-| Runtime dependency | `zod` (`^3.25.0 \|\| ^4.0.0`), imported as `zod/v4-mini`. The only runtime dependency |
+| Runtime dependency | `zod` (`^4.1.0`), imported as `zod/v4-mini`. The only runtime dependency |
 | Generator | APIMatic |
 
 Staleness check: the API spec version above changes when the SDK is regenerated from a new spec. If a lookup here fails to compile, trust the compiler and re-read the source file named in the row.
@@ -26,98 +26,225 @@ All `Source` paths on this map and its sub-pages are relative to the **SDK root*
 ## Getting a client
 
 ```ts
-import { NotionApiClient, ServerEnvironment } from "notion-api";
+import { NotionApiClient } from "notion-api";
 
 const client = new NotionApiClient({
-  serverEnvironment: ServerEnvironment.Production,
   bearerAuth: "YOUR_BEARER_TOKEN",
 });
 ```
 
-The only constructor is `new NotionApiClient(clientOptions: Partial<ClientOptions> = {})`, so `new NotionApiClient()` is valid. 5 operations are methods on the client itself.
+The only constructor is `new NotionApiClient(options: ClientOptions = {})`, so `new NotionApiClient()` is the minimum. 5 operations are methods on the client itself.
 
 All `ClientOptions` fields (source: `src/client-options.ts`; every field is `readonly`):
 
 | Field | Type | Default |
 | --- | --- | --- |
-| `serverEnvironment` | `ServerEnvironment` | `ServerEnvironment.Production` |
-| `serverOptions` | `ServerOptions` | `{}` — each resolver merges its own per-environment defaults in |
-| `timeout` | `number` (ms) | `60_000` |
+| `serverOptions` | the server's base-URL and template-variable overrides | `{}` — the resolver merges the declared defaults in |
+| `retry` | `RetryOptions` | the `RetryOptions` defaults below |
+| `logging` | `LoggingOptions` | off — the `LoggingOptions` defaults below |
 | `fetch` | `FetchLike \| undefined` | the global `fetch`, resolved by the transport |
 | `bearerAuth` | `TokenProvider \| undefined` | unset |
 
 The 1 auth field is optional, and an unset one is not an error — the operation that wanted it simply sends no credential. What each one puts on the wire, and which operations require it, are under Servers & auth.
 
-Two engine behaviours the table cannot show. A non-finite or non-positive `timeout` is **not** "no timeout" — the transport (`src/core/raw-client.ts`) falls back to its own ceiling and clamps anything above it. And when no `fetch` is reachable the **constructor** throws `SdkError`, not the first call.
+When no `fetch` is reachable the **constructor** throws `ConfigurationError`, not the first call.
 
-**`ClientOptions.fetch` is the one extension point** — there are no hooks, no middleware and no interceptors, so a proxy, a custom agent, extra headers, retries or request logging all go here. A replacement **must forward `init.signal`** to whatever actually performs the request; spreading `...init` does it. Drop it and both the per-call signal and `timeout` go inert — the call neither aborts nor times out.
+`RetryOptions` fields (source: `src/core/retry.ts`; exported from `notion-api` as a type). Every field is optional, so pass only the fields you change — each one left out takes its default:
 
-**Cancellation.** The `signal` on `RequestOptions` is the whole per-request surface. An already-aborted signal rejects immediately, `err.cause` is whatever was passed to `abort()`, and the client-level `timeout` surfaces through the same branch with `err.kind === "timeout"`. There is no per-request timeout.
+| Field | Type | Default |
+| --- | --- | --- |
+| `timeout` | `number` (ms) | `60_000` |
+| `statusCodesToRetry` | `readonly number[]` | `[408, 429, 500, 502, 503, 504]` |
+| `httpMethodsToRetry` | `readonly HttpMethod[]` | `["GET", "HEAD", "PUT", "OPTIONS"]` |
+| `maxRetries` | `number` | `3` |
+| `delay` | `number` (ms) | `1000` |
+| `backoffFactor` | `number` | `2` |
+| `useExponentialBackoff` | `boolean` | `true` |
+| `maxJitter` | `number` (a fraction, `0` to `1`) | `0.25` |
+| `onRetry` | `((attempt: RetryAttempt) => void) \| undefined` | unset |
+
+`retry: { maxRetries: 0 }` turns retries off.
+
+A call may override three of these through `RequestOptions.retry`, typed `RequestRetryOptions`: `maxRetries`, `timeout` and `statusCodesToRetry`.
+
+Retry types named by the fields above — public members with their **declared types**, verbatim from source; every member is `readonly`, and both are exported as types:
+
+| Type | Public members | Source |
+| --- | --- | --- |
+| `RetryAttempt` — the `onRetry` callback argument | `attemptNumber: number` · `delay: number` · `reason: RetryReason` | `src/core/retry.ts` |
+| `RetryReason` — narrow on `kind` | `{ kind: "status"; status: number; headers: Headers }` or `{ kind: "fault"; error: ConnectionError \| TimeoutError }`, the two retryable leaves of `NotionApiError` | `src/core/retry.ts` |
+
+`LoggingOptions` fields (source: `src/core/logging.ts`; exported from `notion-api` as a type). Every field is optional, so pass only the fields you change — each one left out takes its default:
+
+| Field | Type | Default |
+| --- | --- | --- |
+| `logger` | `Logger` | `console` |
+| `level` | `LogLevel` — `"off" \| "error" \| "warn" \| "info" \| "debug"` | `"off"`; `"debug"` when `logger` is set |
+| `logRequestHeaders` | `boolean` | `false` |
+| `logResponseHeaders` | `boolean` | `false` |
+| `logRequestBody` | `boolean` | `false` |
+| `bodySizeLimit` | `number` (bytes of UTF-8) | `32_768` |
+| `loggableContentTypes` | `readonly string[]` | `["application/json", "application/x-www-form-urlencoded"]` |
+| `redactedHeaders` | `readonly string[]` | `[]` |
+| `unmaskHeaders` | `readonly string[]` | `[]` |
+| `redactedKeys` | `readonly string[]` | `["sig", "signature", "access_token", "apikey", "api_key", "client_secret", "password", "refresh_token", "code", "assertion", "client_assertion"]` |
+| `redactionPlaceholder` | `string` | `"***"` |
+
+A call may override one of these through `RequestOptions.logging`, typed `RequestLoggingOptions`: `level`.
+
+Logging types named by the fields above — their **declared types**, verbatim from source; both are exported as types:
+
+| Type | Public members | Source |
+| --- | --- | --- |
+| `Logger` — the `logger` field | `error(message: string, details: LogDetails): void` · `warn(message: string, details: LogDetails): void` · `info(message: string, details: LogDetails): void` · `debug(message: string, details: LogDetails): void` | `src/core/logging.ts` |
+| `LogDetails` — narrow on `event` | `HttpRequestDetails \| RequestHeadersDetails \| RequestBodyDetails \| HttpResponseDetails \| ResponseHeadersDetails \| HttpRetryingDetails \| HttpFailedDetails`, each exported as a type | `src/core/logging.ts` |
+
+**`ClientOptions.fetch` is the one transport extension point** — there are no hooks, no middleware and no interceptors, so a proxy, a custom agent and extra headers all go here. The SDK calls a replacement with one argument, the `Request` of the attempt, and no `init`. A replacement **must forward that `Request`, or its `signal`,** to whatever actually performs the request. Drop the signal and both the per-call signal and `retry.timeout` go inert — the call neither aborts nor times out. To add a header, copy the `Request` with `new Request(request)` and set it on the copy's `headers`: passing `{ headers }` to the copy replaces every header the SDK set rather than adding to them. A replacement may reject with an error of its own when that signal aborts; the SDK reads the `reason` of the signal it built the `Request` with to tell the deadline's `TimeoutError` from an abort of `RequestOptions.signal`, so a timeout is still retried, and an abort still rejects with the caller's own `reason`.
+
+**Cancellation.** The `signal` on `RequestOptions` is the per-request cancellation surface. Aborting rejects with the signal's **own `reason`** — whatever you passed to `abort()`, or the platform `DOMException` a bare `abort()` supplies — unwrapped, so it is **not** an `NotionApiError` and a `catch` that tests the family must rethrow it. An already-aborted signal rejects immediately. The `retry.timeout` that bounded the attempt is the SDK's own and does stay in the family, as `err.kind === "timeout"`. It starts once the credential is in hand and covers the request up to its response headers — not obtaining the credential and not reading the body, which only the signal bounds, so a body that stalls after its headers holds a call with no signal until the transport gives up.
 
 The entire per-request surface is the optional second argument of every operation:
 
 | Type | Members | Source |
 | --- | --- | --- |
-| `RequestOptions` | `signal?: AbortSignal` | `src/core/api-request.ts` |
+| `RequestOptions` | `signal?: AbortSignal \| undefined` · `retry?: RequestRetryOptions` · `logging?: RequestLoggingOptions` | `src/core/api-request.ts` |
+| `RequestRetryOptions` — `Pick<RetryOptions, "maxRetries" \| "timeout" \| "statusCodesToRetry">` | `maxRetries?: number` · `timeout?: number` · `statusCodesToRetry?: readonly number[]` | `src/core/retry.ts` |
+| `RequestLoggingOptions` — `Pick<LoggingOptions, "level">` | `level?: LogLevel` | `src/core/logging.ts` |
+
+**A per-call `retry` is merged field by field over the client's resolved policy**, so `{ retry: { maxRetries: 0 } }` changes that one field for that one call and leaves every other call alone.
 
 **Not on this SDK.** These are absent by design, not undocumented. This table ships with `src/core/` and is versioned with it.
 
 | You might reach for | Reality |
 | --- | --- |
-| `maxRetries`, backoff, `Retry-After` handling | no retries. A failed call rejects once |
-| a logger, `logLevel`, request/response logging | none. `src/core/` contains no `console` call |
-| hooks, middleware, interceptors, `onRequest`/`onResponse` | none. `fetch` is the one extension point |
+| hooks, middleware, interceptors, `onRequest`/`onResponse` | none. `fetch` is the one transport extension point |
 | pagination, `for await`, auto-paging helpers | no operation is paginated and nothing is async-iterable |
-| SSE, `text/event-stream`, `ReadableStream` | no streaming. Every decoder reads the body to completion |
-| `FormData`, `Blob`, `File`, multipart, binary bodies | none. The only body kinds are empty, JSON, form-urlencoded and text |
-| per-request `headers`, `timeout`, `baseUrl`, idempotency key | none. `RequestOptions` is `{ signal }` |
+| SSE, `text/event-stream` | no event streams. Every decoder reads the body to completion, bar a binary success, which hands its stream over unread |
+| multipart <em>responses</em>, XML bodies | none. A multipart reply is not decoded and an XML body is not sent — an operation declaring either is still emitted, with no body to supply or read |
+| per-request `headers`, `baseUrl`, idempotency key | none. `RequestOptions` is `{ signal, retry, logging }`; a header, a base URL and a caller-supplied idempotency key are not on it |
 | the raw `fetch` `Response` | deliberately unreachable. `status` and `headers` are on `asApiResult()` and on a thrown `ResponseError` |
 
 ---
 
 ## Error-handling model (read once — applies to every operation)
 
-Operations are **throw-based**, and failures fall into **two disjoint families**. Neither is `instanceof` the other, so the two branches can never overlap and a complete `catch` needs both. `instanceof` is reliable **within one dialect**: a process that loads both — `import` in one file, `require` in another — gets two independent copies of every error class, and `instanceof` across that boundary is `false`. Narrow on `err.kind` or on `err.payload.kind` there, or on `err.name`, which is stable across copies.
-
-- **Family A — the API answered with an error status.** The call rejects with `ResponseError`, or with a subclass of it where the spec declared error bodies for that operation. `err.payload` is a discriminated union whose `kind` names the **response schema the spec declared**, *not* the status code — so two statuses sharing one schema share one arm, and `"undeclared"` is an always-present arm carrying the raw bytes.
-- **Family B — no usable response was produced.** The call rejects with a member of the `NotionApiError` set. `NotionApiError` is **abstract**: use it for `instanceof`, never construct it.
+Operations are **throw-based**, and every **operational** failure belongs to **one family**: `NotionApiError`, a union over six leaves, so one `instanceof NotionApiError` sees all of them. It is not the whole escape set — four throwables sit outside it, enumerated below. Every leaf names the call it raised — `err.method` and `err.uri` — and `message` opens with that name. `instanceof` is reliable **within one dialect**: a process that loads both — `import` in one file, `require` in another — gets two independent copies of every error class, and `instanceof` across that boundary is `false`. Narrow on `err.kind` there, or on `err.name`, which is stable across copies.
 
 Core types (public members with their declared types; all are `readonly`):
 
 | Type | Public members | Source |
 | --- | --- | --- |
-| `ResponseError<P>` | `status: number` · `headers: Headers` · `payload: ErrorPayload<P>`, and a `message` of the form `<status> <statusText>` | `src/core/response-error.ts` |
-| `Declared<K, B>` | `kind: K` · `body: B` | `src/core/response-error.ts` |
-| `ErrorPayload<P>` | `P` or `{ kind: "undeclared"; rawBody: ArrayBuffer }` | `src/core/response-error.ts` |
-| `NotionApiError` (abstract; declared as `CoreError`) | `kind: ErrorKind` · `message` · `cause` | `src/core/errors.ts` |
-| `SchemaError` | `kind: "schema"` · `rawBody: unknown` | `src/core/validation/schema-error.ts` |
-| `AuthError` | `kind: "auth"` · `failures: readonly unknown[]` | `src/core/errors.ts` |
-| `ApiResult<T, E>` | on success `{ ok: true; status; headers; value: T }`, on failure `{ ok: false; status; headers; errorMessage: string; error }` — `error` carries the **payload**, not the error object | `src/core/api-promise.ts` |
+| `NotionApiError` (declared as `CoreError`) | `kind: ErrorKind` · `method: HttpMethod` · `uri: string` · `message` · `cause` — the union every failure below belongs to | `src/core/errors.ts` |
+| `ResponseError` | the rung the server answered on, `ApiError \| DecodeError`; adds `status: number` · `headers: Headers` | `src/core/errors.ts` |
+| `ApiError` | `kind: "api"` · `payload` — the open arm, whose `kind` is `string`. **Not generic**: a typed operation's subclass redeclares `payload` with its own literal arms | `src/core/api-error.ts` |
+| `TimeoutError` | `kind: "timeout"` · `timeout: number` | `src/core/errors.ts` |
+| `DecodeError`, `EncodeError`, `ConnectionError`, `AuthError` | their `kind`, and nothing beyond the two rows above | `src/core/errors.ts` |
+| `Declared<K, B>` | `kind: K` · `body: B` | `src/core/api-error.ts` |
+| `ErrorPayload<P>` | `P` or `{ kind: "undeclared"; rawBody: ArrayBuffer }` | `src/core/api-error.ts` |
+| `Undeclared` | `kind: "undeclared"` · `rawBody: ArrayBuffer` — the always-present arm, carrying the untouched bytes of a status the spec does not describe | `src/core/api-error.ts` |
+| `ApiResult<T, E>` | on success `{ ok: true; status; headers; value: T }`, on failure `{ ok: false; status; headers; message: string; method: HttpMethod; uri: string; payload: ErrorPayload<P> }` — the failure branch carries the error's own members, never the error object | `src/core/api-promise.ts` |
 
-`ErrorKind` is one value per Family B class: `connection` (the `fetch` call rejected, or the body read failed mid-stream), `timeout` (the client-level timeout elapsed), `abort` (the per-call signal aborted, including one that was already aborted), `sdk` (a defect on the SDK side), `schema` (a value failed its schema in **either** direction — inbound the response body was malformed, outbound nothing was sent at all), and `auth` (a credential could not be **obtained**).
+`NotionApiError` and `ResponseError` are each a **type and a value**: the type is the union, the value is the abstract class every leaf extends, so `instanceof` and `err.kind` select the same set. Neither can be constructed or extended. `uri` is the absolute URL the call dialled, with the server variables expanded and the path parameters filled. It carries no query, fragment or userinfo, so no query parameter reaches it. One failure names an unresolved URI: a path parameter rejected by its schema arrives as an `EncodeError` whose `uri` still shows the unfilled `{braces}` — an `undefined` one included, since a path parameter is always required, so its schema rejects it first.
 
-**`AuthError` is about obtaining a credential, never about being refused one.** A 401 *from the API* is a Family A `ResponseError` like any other status, so the two are disjoint and one `catch` arm cannot absorb the other. A 401 does have one auth consequence: it invalidates whatever that operation's scheme had cached, so the **next** call re-acquires. The current request is not retried — see Servers & auth.
+`ErrorKind` is closed, so a `switch` over `err.kind` is exhaustive:
+
+| `err.kind` | What happened | Adds |
+| --- | --- | --- |
+| `"api"` | the API answered with an error status | `status` · `headers` · `payload` |
+| `"decode"` | the answer could not be turned into the declared value — the body was not JSON, failed its schema, arrived where none is declared, or died mid-read after the response line; `cause` carries the underlying failure | `status` · `headers` |
+| `"encode"` | a request value did not match its declared type, so **nothing was sent**. `cause` is the `SchemaError` that rejected it | — |
+| `"connection"` | `fetch` rejected before a response line arrived | — |
+| `"timeout"` | `ClientOptions.retry.timeout` elapsed. `timeout` is the budget that ran out | `timeout` |
+| `"auth"` | a credential could not be **obtained**, per the paragraph below | — |
+
+**Four throwables sit outside the family**, so `instanceof NotionApiError` is `false` on each and a `catch` that tests it has to rethrow what is left. `ConfigurationError` comes out of the **`NotionApiClient` constructor**, synchronously and before any `ApiPromise` exists: no reachable `fetch` or a `ClientOptions.retry` or `ClientOptions.logging` whose reads throw. One call can reject with it too: a `RequestOptions.retry` or `RequestOptions.logging` whose reads throw. Either way the failed read is on `cause`. `SchemaError` is what a codec throws when called directly — `blockSchema.decode(json)` — so it names no call; through an operation the same failure arrives one level down, on `DecodeError.cause` or `EncodeError.cause`, and a `serverOptions` override whose value is not a string raises it from the constructor too. Bugs stay outside the family and reach you raw — an unparseable `baseUrl` is a `TypeError`. And a caller abort arrives as the signal's own `reason`, unwrapped. The first two are exported from the package root; the other two are not ours to export.
+
+**`AuthError` is about obtaining a credential, never about being refused one.** A 401 *from the API* is an `ApiError` like any other status. A 401 does have one auth consequence: it invalidates whatever that operation's scheme had cached, so the **next** call re-acquires.
 
 ```ts
 try {
-  const response = await client.appendBlockChildren({ blockId, body });
+  const response = await client.appendBlockChildren({
+    blockId: "00000000-0000-0000-0000-000000000000",
+    notionVersion: "2022-06-28",
+    body: {
+      children: [
+        {
+          object: Object1.Block,
+          id: "00000000-0000-0000-0000-000000000000",
+          type: Type1.Paragraph,
+          createdTime: new Date(Date.UTC(2024, 0, 15, 9, 30, 0)),
+          lastEditedTime: new Date(Date.UTC(2024, 0, 15, 9, 30, 0)),
+          hasChildren: true,
+        },
+      ],
+    },
+  });
 } catch (err) {
-  if (err instanceof ResponseError) {
-    // TODO: the API answered with an error status — read err.status and err.payload
-  }
   if (err instanceof NotionApiError) {
-    // TODO: no usable response was produced — err.kind says which
+    switch (err.kind) {
+      case "api":
+        // TODO: the API answered with an error status — read err.status and err.payload
+        break;
+      case "decode":
+        // TODO: the answer did not fit the spec — read err.status and err.cause
+        break;
+      case "encode":
+        // TODO: nothing was sent — err.cause is the SchemaError that rejected the value
+        break;
+      case "connection":
+      case "timeout":
+      case "auth":
+        // TODO: no response was produced — err.kind says which
+        break;
+    }
+  } else {
+    throw err;
   }
 }
 ```
 
-A typed subclass narrows further, on `err.payload.kind`. Which arms an operation declares, with the status each covers, is the **Error arms** bullet on its page below.
+**Narrowing the payload.** A typed subclass declares its arms as literals, so `switch (err.payload.kind)` narrows `payload.body` to exactly one model. The `kind` is named after the arm's **body**, *not* its status code: a body that references a model takes that model's name in lower camel, any other body `error{Status}`, and a second arm that would land on the same name takes a numeric suffix. On the base `ApiError` — what an operation with no declared error bodies rejects with — `payload.kind` is `string`, so comparing it to `"undeclared"` narrows **nothing**: use `"rawBody" in err.payload`. Which arms an operation declares, with the status each covers, is the **Error arms** bullet on its page below.
 
-**Matcher precedence** for a subclass with several arms: an exact numeric status is looked up across the whole table **first**; only then does the first covering wildcard or range win.
+**Matcher precedence** for a subclass with several arms, in three passes: an exact numeric status is looked up across the whole table **first**, then the first covering `[lo, hi]` range, and last a `"default"` arm where the spec declared one. A body that does not fit the arm it matched is a `DecodeError` — except on `"default"`, which describes no status in particular and so **degrades to the `"undeclared"` arm** rather than throwing.
 
-**The non-throwing form exists on every operation.** `.asApiResult()` returns `ApiResult<T, E>` and does **not** reject for an HTTP error status — it still rejects for Family B. It must be called on the value the operation returned: `ApiPromise` overrides `Symbol.species`, so `.then()`, `.catch()` and `.finally()` hand back a plain `Promise` and the method is gone.
+**The non-throwing form exists on every operation.** `.asApiResult()` returns `ApiResult<T, E>` and does **not** reject for an HTTP error status — every other failure still rejects, `DecodeError` included, so the `catch` stays. It must be called on the value the operation returned: `ApiPromise` overrides `Symbol.species`, so `.then()`, `.catch()` and `.finally()` hand back a plain `Promise` and the method is gone.
 
-Of **5 operations**, **5** declare typed error bodies and **0** reject with the base `ResponseError`, whose payload is always the `"undeclared"` arm.
+```ts
+try {
+  const result = await client.appendBlockChildren({
+    blockId: "00000000-0000-0000-0000-000000000000",
+    notionVersion: "2022-06-28",
+    body: {
+      children: [
+        {
+          object: Object1.Block,
+          id: "00000000-0000-0000-0000-000000000000",
+          type: Type1.Paragraph,
+          createdTime: new Date(Date.UTC(2024, 0, 15, 9, 30, 0)),
+          lastEditedTime: new Date(Date.UTC(2024, 0, 15, 9, 30, 0)),
+          hasChildren: true,
+        },
+      ],
+    },
+  }).asApiResult();
+  // TODO: Use 'result.status' and 'result.headers' to read the raw response status and headers
+  if (result.ok) {
+    // TODO: Use 'result.value' — what this operation resolves to
+  } else {
+    // TODO: Use 'result.message', 'result.method' and 'result.uri', and narrow 'result.payload'
+  }
+} catch (err) {
+  if (err instanceof NotionApiError) {
+    // TODO: no error status was produced — err.kind says which failure this is
+  } else {
+    throw err;
+  }
+}
+```
+
+`result.payload` is the same `ErrorPayload<P>` a thrown `ApiError` carries on `err.payload`, and `result.message`, `result.method` and `result.uri` are that error's own members — so the **Error arms** bullet on an operation's page enumerates the payload either way, and the `catch` above it is for the rest of the family. `result.method` and `result.uri` are named on this map alone.
+
+Of **5 operations**, **5** declare typed error bodies and **0** reject with the base `ApiError`, whose payload is always the `"undeclared"` arm.
 
 ---
 
@@ -129,21 +256,23 @@ Each page below carries one block per operation, with bullets in the fixed order
 
 | Applies to every operation | Stated where | A block departs from it only by |
 | --- | --- | --- |
-| **Call shape `op(request, options?)`** — one flat request object first, the per-call options second. There is no positional overload, and no per-call base URL, header, timeout, retry or auth override | here, Getting a client | never — it always holds |
+| **Call shape `op(request, options?)`** — one flat request object first, the per-call options second. There is no positional overload. What the second argument carries is a `signal`, a `retry` override and a log level; a per-call base URL, header or auth override does not exist | here, Getting a client | never — it always holds |
 | **The request object is flat and channel-blind.** A field named `body` *is* the whole request body; every other field is fanned out to path, query, header or form by the SDK. Nothing in the object is nested by channel | here | never — the **Fields** table `Channel` column always resolves it |
 | **Throw-based, returning `ApiPromise<T, E>`.** `await` it for `T`; call `.asApiResult()` on the returned value for the non-throwing `ApiResult<T, E>`. No operation is result-only | here, Error-handling model | never |
-| **`E` is the base `ResponseError`** and the payload is always the `"undeclared"` arm | Error-handling model | the spec declared error bodies — the **Error** bullet names a subclass and an **Error arms** bullet gives each arm's tag, status and body |
-| **The request body and its media type are stated on every block**, by a **Request body** bullet that is never omitted. `none` means no body **and no `Content-Type` header** | here | never — the bullet is always present |
-| **Resolves once, to one whole value.** No pagination, no streaming, no SSE, no async iterables, no partial results, no multipart and no binary anywhere | here, Not on this SDK | never at this SDK version |
+| **`E` is the base `ApiError`** and the payload is always the `"undeclared"` arm | Error-handling model | the spec declared error bodies — the **Error** bullet names a subclass and an **Error arms** bullet gives each arm's tag, status and body |
+| **The request body and its media type are stated on every block**, by a **Request body** bullet that is never omitted. `none` means no body **and no `Content-Type` header**, and a named media type means the body is **required** — the request type's field is not optional | here | the spec declared the body optional — the bullet adds **Optional**, the field is `field?:`, and omitting it sends no body and no `Content-Type` header at all |
+| **Resolves once, to one whole value** — except a binary body, which resolves to a stream the caller reads. No pagination, no SSE, no async iterables and no partial results | here, Not on this SDK | never at this SDK version |
+| **Six identity headers ride every request** — `User-Agent`, `X-APIMatic-Lang`, `X-APIMatic-Package-Version`, `X-APIMatic-Gen-Version`, `X-APIMatic-OS` and `X-APIMatic-Runtime`. They identify the generated SDK, so **no option configures them** | here | the operation declared a header of the same name — the operation's layer is folded after the client's, so its value wins |
+| **A fresh `Idempotency-Key` rides every non-GET call that does not declare that header itself**, minted per call in the operation's own header layer. It makes a *replayed* request safe, not a repeated one — a value that changes per call deduplicates nothing, so it is no substitute for a key the API documents. **No option sets it**, and once minted it is always sent — a runtime with no `crypto` global mints it from `Math.random` mixed with the clock and a per-process counter | here | the operation is a GET, or declared that header itself — then its own value stands and nothing is minted |
 | **Server group `default`** | here, Servers & auth | the operation is on another group — its block carries a **Server** bullet |
 | **Every operation states its auth requirement**, by an **Auth** bullet that is never omitted — one scheme, a composition over schemes, or `none` for a public operation | here, Servers & auth | never — the bullet is always present |
-| **Every value is schema-encoded before the request is built** — a wrong type or format rejects and nothing is sent. **An omitted field that has a default is still sent, with that default**, filled by the SDK rather than by the server | here, Models | the field has a default — it appears in the **Fields** table `Default` column |
+| **Every value is schema-encoded before the request is built** — a wrong type or format rejects and nothing is sent. **An omitted field that has a default is still sent, with that default**, filled by the SDK rather than by the server | here | the field has a default — it appears in the **Fields** table `Default` column |
 | **Field names are TypeScript camelCase and the wire name is the same** | here | some field differs — the **Fields** table gains a `Wire` column, where an em dash means "same as the field name" |
 | **Arrays repeat their key and objects bracket-expand** | the serialization block below | never — this SDK declares no per-field serialization style, so every array takes this one |
 
 **Wire serialization, once, for every channel** (source: `src/core/param-value.ts`, `src/core/url.ts`, `src/core/headers.ts`, `src/core/params.ts`). This block ships with `src/core/` and is versioned with it:
 
-- **`path`** takes no style. An array is comma-joined with each element percent-encoded **separately**; an object becomes one percent-encoded JSON document inside the segment. A field whose encoded value is `undefined` throws `SdkError` naming the unfilled placeholder; `null` collapses the segment.
+- **`path`** takes no style. An array is comma-joined with each element percent-encoded **separately**; an object becomes one percent-encoded JSON document inside the segment. A field whose encoded value is `undefined` throws `TypeError` naming the unfilled placeholder — a guard no operation reaches, since a path parameter is always required and its schema rejects `undefined` first, as an `EncodeError`; `null` collapses the segment.
 - **`header`** takes no style. An array is comma-joined un-encoded (OpenAPI `simple`). `undefined` says nothing, while `null` and an empty array are tombstones that remove the header. Later layers win by **lowercased** name, in the order body content type, then client defaults, then operation.
 - **`query`** and **`form`** repeat an array's key and bracket-expand an object at any depth (`filter[status]=open`, `ranges[amount][min]=10`). An array of *objects* bracket-expands per element with **no index**, so element boundaries collapse.
 - Nullish **fields** are dropped from every channel except `path`, where `null` collapses the segment. A nullish array **element** is dropped, so an all-nullish array emits no key at all.
@@ -161,48 +290,21 @@ Each page below carries one block per operation, with bullets in the fixed order
 
 ## Models — where they live, how to build them
 
-**Shapes live only in the source.** Every module under `src/models/` declares exactly one model type and the schema value beside it, and both are re-exported from the package root. So there are two facts per type, and the map gives both: the **names you import** and the **file you read**.
+**Shapes live only in the source.** Every module under `src/models/` declares exactly one model type and the schema value beside it, and both are re-exported from the package root. Take the pair from an operation's **Type sources** table, or build the directory from the kind below. **Do not derive the path from the type name** — the transform is not reversible in general, and the table is the authority. Never grep for a type.
+
+| Group | Count | Directory |
+| --- | --- | --- |
+| Objects (plain `type`, no class) | 8 | `src/models/` |
+| Enums (open; const companion plus schema) | 6 | `src/models/` |
+| Typed error classes (`ApiError` subclass, one per typed operation) | 5 | `src/`, in the declaring module's namespace |
+
+Conventions: every model is a plain `type`, not a class — build one with an object literal; there is no constructor and no builder. `f: T` is required, `f?: T` is optional (omit the key), and `f: T | null` is a **required, nullable** field where `null` is a value distinct from an omitted key. Optional properties are declared `f?: T`, not `f?: T | undefined`, so under `exactOptionalPropertyTypes` you must **omit or spread** an absent field rather than assign `undefined` to it. A schema value is directly usable both ways: `Schema<T, W = Encoded<T>>` is `{ decode(v: unknown): T; encode(v: unknown): W }`, and `Encoded<T>` is the wire projection — a `Date` becomes `string | number`, a `Uint8Array` becomes a base64 `string`, recursing through arrays and objects. `EnumSchema<T>` adds `readonly values: readonly T[]`, so an enum's known set is testable at run time. Enums are **not** TypeScript `enum`s and are open: a `const` companion plus a union that includes `(string & {})` or `(number & {})`, so **any** value of the base type is assignable and the schema validates the base type only, never membership — read the member names and the values they send off the companion, and use `.values` to test membership yourself. A discriminated union is narrowed with an exhaustive `switch` on its tag, with no fallback arm and no type guard to import; one without a discriminant is narrowed on the shape of its arms, which its declaration spells out. A property default is filled by the SDK on **encode as well as decode**, so omitting one still sends it — read it off the `defaulted(…)` entry in the schema, or off the property's `@default`. A numeric property is a `number` whatever its format, and its schema follows the type. `type: integer` with no format, `int32` or `int64` rejects a fraction and any value outside the safe-integer range; `type: number` with no format, `float`, `double` or `bigdecimal` rejects a non-finite value. A property's wire name is its `_keysMap` entry in the schema and may differ from the TypeScript name — read it there rather than deriving it. A named spec schema whose resolved form is a bare container, or which is used only as a form-encoded body, gets no model file and no exported name: the first is written inline at each use site, the second is flattened onto the operation's request type, one field per property, so read that field list from the request type.
+
+Every name comes from the package root — there is no default export, and no deep imports:
 
 ```ts
 import { type Block, blockSchema } from "notion-api";
 ```
-
-Take the pair from an operation's **Type sources** table. **Do not derive the path from the type name** — the transform is not reversible in general, and the table is the authority. There is no default export.
-
-| Group | Count | Directory |
-| --- | --- | --- |
-| Objects | 8 | `src/models/` |
-| Enums (open; const companion plus schema) | 2 | `src/models/` |
-
-**Conventions.** Every model is a plain `type`, not a class — build one with an object literal; there is no constructor and no builder. `f: T` is required, `f?: T` is optional (omit the key), and `f: T | null` is a **required, nullable** field where `null` is a value distinct from an omitted key. Optional properties are declared `f?: T`, not `f?: T | undefined`, so under `exactOptionalPropertyTypes` you must **omit or spread** an absent field rather than assign `undefined` to it.
-
-**Schema companions.** `Schema<T, W = Encoded<T>>` is `{ decode(v: unknown): T; encode(v: unknown): W }`, so a schema value is directly usable both ways. `Encoded<T>` is the wire projection — a `Date` becomes `string | number`, a `Uint8Array` becomes a base64 `string`, recursing through arrays and objects. `EnumSchema<T>` adds `readonly values: readonly T[]`, so an enum's known set is testable at run time.
-
-**Enums are open, and are not TypeScript `enum`s.** Each is a `const` companion object plus a union that includes `(string & {})` or `(number & {})`, so **any** value of the right base type is assignable and the schema validates the base type only, never membership. That is deliberate: an unrecognized server value round-trips instead of throwing. Use `.values` to test membership yourself.
-
-| Enum | Members (member to wire value) | Schema value |
-| --- | --- | --- |
-| `Type` | `DatabaseId` to `"database_id"` · `PageId` to `"page_id"` · `BlockId` to `"block_id"` · `Workspace` to `"workspace"` | `typeSchema` |
-| `Type1` | `Paragraph` to `"paragraph"` · `Heading1` to `"heading_1"` · `Heading2` to `"heading_2"` · `Heading3` to `"heading_3"` · `BulletedListItem` to `"bulleted_list_item"` · `NumberedListItem` to `"numbered_list_item"` · `ToDo` to `"to_do"` · `Toggle` to `"toggle"` · `ChildPage` to `"child_page"` · `ChildDatabase` to `"child_database"` · `Embed` to `"embed"` · `Image` to `"image"` · `Video` to `"video"` · `File` to `"file"` · `Pdf` to `"pdf"` · `Bookmark` to `"bookmark"` · `Callout` to `"callout"` · `Quote` to `"quote"` · `Equation` to `"equation"` · `Divider` to `"divider"` · `TableOfContents` to `"table_of_contents"` · `ColumnList` to `"column_list"` · `Column` to `"column"` · `LinkPreview` to `"link_preview"` · `SyncedBlock` to `"synced_block"` · `Template` to `"template"` · `LinkToPage` to `"link_to_page"` · `Table` to `"table"` · `TableRow` to `"table_row"` · `Code` to `"code"` · `Audio` to `"audio"` · `Breadcrumb` to `"breadcrumb"` | `type1Schema` |
-
-**Wire-name divergences.** Only these model properties are sent and received under a different name; every other property uses its TypeScript name verbatim.
-
-| Type | Property | Wire key |
-| --- | --- | --- |
-| `Block` | `createdTime` | `created_time` |
-| `Block` | `lastEditedTime` | `last_edited_time` |
-| `Block` | `createdBy` | `created_by` |
-| `Block` | `lastEditedBy` | `last_edited_by` |
-| `Block` | `inTrash` | `in_trash` |
-| `Block` | `hasChildren` | `has_children` |
-| `Error` | `requestId` | `request_id` |
-| `ErrorError` | `requestId` | `request_id` |
-| `PaginatedList` | `nextCursor` | `next_cursor` |
-| `PaginatedList` | `hasMore` | `has_more` |
-| `PaginatedList` | `requestId` | `request_id` |
-| `Parent` | `databaseId` | `database_id` |
-| `Parent` | `pageId` | `page_id` |
-| `Parent` | `blockId` | `block_id` |
 
 ---
 
@@ -218,31 +320,23 @@ A scheme **contributes** headers, query parameters and cookies rather than mutat
 
 **Composition is emitted, not configured.** Where the spec puts two schemes in one requirement the SDK sends **both**; where it lists alternatives the SDK sends the **first configured** one, in the order the **Auth** bullet prints them. The combinators that express this (`allAuth`, `anyAuth`, `noneAuth`) live in the generated resource modules and are **not exported**.
 
-**A credential may be a function.** Every field typed `TokenProvider` is re-read on **every** request with no caching, so a key can rotate without rebuilding the client. An empty string counts as absent, and a function is treated as present without being invoked.
+**A credential may be a function.** Every field typed `TokenProvider` is re-read on **every** request with no caching, so a key can rotate without rebuilding the client. An empty string counts as absent, and a function is treated as present without being invoked. The function is handed the call's `signal`, or one that never aborts when the call was given none, and the SDK waits for it to settle — so a function that fetches its credential should pass that signal on, or a cancelled call waits for the fetch to finish.
 
 **An unconfigured scheme does not throw.** The request goes out without that credential and the server decides. So a 401 on a call you believed was authenticated is usually an unset credential field rather than an SDK failure — check the operation's **Auth** bullet against what the client was given.
 
-**A 401 invalidates, it does not retry.** On a **401** — 401 only, not 403 — the SDK clears whatever that operation's scheme had cached, so the *next* call re-acquires. The current request still rejects with the operation's `ResponseError`. There is no retry loop on this SDK, and the credential fields are on `ClientOptions`.
+**A 401 invalidates the cached credential.** On a **401** — 401 only, not 403 — the SDK clears whatever that operation's scheme had cached, so the *next* call re-acquires. The current request still rejects with the operation's `ApiError`. The credential fields are on `ClientOptions`.
 
-**Environments.** `ClientOptions.serverEnvironment` selects one for the whole client (source: `src/servers.ts`). `ServerEnvironment` is a `const` object with a derived union type, not a TypeScript `enum` — and unlike the model enums it is **closed**, so only the values below are assignable.
+**serverOptions.** 1 logical server; each operation is bound to one at generation time, and a block carries a **Server** bullet only when its group is not `default`. Override `serverOptions`.
 
-| `ServerEnvironment` member | Value |
-| --- | --- |
-| `ServerEnvironment.Production` *(default)* | `production` |
+**Base URLs and overrides.** One row per group, and every cell is overridden at `serverOptions.<name>`, where `<name>` is `baseUrl` for the whole template or the variable name for one substitution. An override merges with the built-in defaults **key by key**.
 
-**Server groups.** 1 logical server; each operation is bound to one at generation time, and a block carries a **Server** bullet only when its group is not `default`.
+| Group | Base URL template | Template variables (default) |
+| --- | --- | --- |
+| `default` | `https://api.notion.com/v1` | — |
 
-| Group | Options type |
-| --- | --- |
-| `default` | `DefaultServerOptions` |
+A `baseUrl` override replaces the template verbatim; variable values are percent-encoded into it. Server variables are filled in once, as the client is built; only the path parameters are expanded per request.
 
-**Base URLs and overrides.** One row per group-and-environment pair, so the table stays four columns wide however many environments a spec declares. Every cell is overridden at `serverOptions.<group>.<environment>.<name>`, where `<name>` is `baseUrl` for the whole template or the variable name for one substitution. An override merges with the built-in defaults **per pair, key by key**.
-
-| Group | Environment | Base URL template | Template variables (default) |
-| --- | --- | --- | --- |
-| `default` | `production` | `https://api.notion.com/v1` | — |
-
-A `baseUrl` override replaces the template verbatim; variable values are percent-encoded into it, and templates are expanded per request rather than once at construction. An environment value the SDK does not know throws `SdkError` when a server is resolved — at the first call, not at construction. It is the one failure on this surface that throws **synchronously** out of the operation method, so a `try`/`await` catches it but `.asApiResult()` and `.catch()` never see it.
+Retries are configurable via `ClientOptions.retry` (`RetryOptions`, source `src/core/retry.ts`) — the field table is under Getting a client.
 
 ---
 
@@ -254,18 +348,18 @@ The facts that change what you type, and the floors that decide whether the pack
 | --- | --- |
 | One entry, two dialects | `import` resolves `dist/esm`, `require` resolves `dist/commonjs`, both through the single `.` export. In a TypeScript CommonJS file the typed spelling is `import sdk = require("notion-api")`; a plain `require` destructure works at run time but yields no types. `instanceof` is reliable **within** one dialect — if your app loads both, the two copies declare separate error classes |
 | Consumer compiler settings | Under `exactOptionalPropertyTypes`, **omit or spread** an absent optional rather than assigning `undefined` to it. Under `verbatimModuleSyntax`, names that carry no runtime value (the options types, every model type) must be imported with `import type` |
-| Required globals, and only these | Always: `fetch` (or a replacement passed as the `fetch` option), `AbortController`, `Headers`, `URL`, `setTimeout` and `clearTimeout`, `JSON`, `BigInt`. Nothing else — no credential this SDK sends reaches for a further global. |
+| Required globals, and only these | Always: `fetch` (or a replacement passed as the `fetch` option), `AbortController`, `AbortSignal.any`, `Headers`, `Request`, `URL`, `setTimeout` and `clearTimeout`, `JSON`, `BigInt`, and `console`, which is read as the package loads. `crypto.randomUUID` or `crypto.getRandomValues` mints the `Idempotency-Key` a non-GET call carries — **read and never required**, since a runtime offering neither fills the bytes from `Math.random` mixed with the clock and a per-process counter, so the header is always sent. Three more are **read and never required** — `process`, `navigator` and `EdgeRuntime`, which name the host in `X-APIMatic-OS` and `X-APIMatic-Runtime`. A runtime offering none of them sends neither header and works unchanged. `process.env.NOTION_API_CLIENT_LOG` is read at most once, when the client is built and code sets neither a `logger` nor a valid `level`. Logging writes to `console` only as the default logger, and for the warning on a `NOTION_API_CLIENT_LOG` value that is not a level. |
 | Values that cross the boundary | `Date` for `date-time`, `string` for `date`, `ArrayBuffer` for an undeclared error body, `Headers` on a result and on a thrown `ResponseError`. The engine also carries a `bigint` int64 path and a base64 `bytes()` codec, reached only where a model uses them |
 | Browser distribution | The package ships `dist/esm` and `dist/commonjs` and nothing else — **no bundle, no UMD file, no CDN artifact**. Use it through a bundler, which resolves `zod/v4-mini`, deduplicates it against your own copy and tree-shakes the rest |
 | Other runtimes | Deno, Bun, Cloudflare Workers and Vercel Edge are all likely to work — the SDK needs only the globals above and imports no Node built-in — but **none of them is tested for this package**, so nothing here claims support for them |
 
-The browser floor comes from the emitted output rather than the sources: `tshy` builds at `target: ES2022`, so native `#private` fields and methods survive into `dist/`.
+The browser floor is set by `AbortSignal.any`, which every call uses to combine `RequestOptions.signal`, or a signal that never aborts when there is none, with the attempt's timer. The emitted output needs less: `tshy` builds at `target: ES2022`, so native `#private` fields and methods survive into `dist/`, and those load from Chrome 85, Firefox 90 and Safari 15.
 
-| Browser | Minimum | Set by |
-| --- | --- | --- |
-| Chrome / Edge | **85** | `String.prototype.replaceAll`, logical assignment (`??=`) |
-| Firefox | **90** | private class fields and methods |
-| Safari / iOS Safari | **15** | private class **methods** |
+| Browser | Minimum |
+| --- | --- |
+| Chrome / Edge | **116** |
+| Firefox | **124** |
+| Safari / iOS Safari | **17.4** |
 
-That table is the **module-load** floor: below it the SDK fails while the module is evaluating, not at the first call. Two things degrade quietly above it. `{ cause }` on the `Error` constructor needs Chrome 93, Firefox 91 or Safari 15, so below that `err.cause` is `undefined`. More consequentially, **cancellation needs `AbortController.abort(reason)` and `AbortSignal.reason`**, which arrived in Chrome 98, Firefox 97 and Safari 15.4 — between the module-load floor and those versions the engine still aborts the request but produces no typed error at all.
+Below that table the module still loads, down to the emitted-output floor, but every call rejects with a `TypeError`.
 

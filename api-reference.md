@@ -18,19 +18,65 @@ Creates and appends new children blocks to the parent block specified by block_i
 </dd>
 </dl>
 
-### Usage
+### Direct Usage
 
 <dl>
 <dd>
 
 ```ts
 try {
-  const response = await client.appendBlockChildren({ blockId, body });
+  const response = await client.appendBlockChildren({
+    blockId: "00000000-0000-0000-0000-000000000000",
+    notionVersion: "2022-06-28",
+    body: {
+      children: [
+        {
+          object: Object1.Block,
+          id: "00000000-0000-0000-0000-000000000000",
+          type: Type1.Paragraph,
+          createdTime: new Date(Date.UTC(2024, 0, 15, 9, 30, 0)),
+          lastEditedTime: new Date(Date.UTC(2024, 0, 15, 9, 30, 0)),
+          hasChildren: true,
+        },
+      ],
+    },
+  });
   // TODO: Handle 'response' of type PaginatedList
 } catch (err) {
-  if (err instanceof NotionApiClient.AppendBlockChildrenError && err.payload.kind === "error") {
-    // TODO: Handle 'err.payload.body' of type Error
-  }
+  // TODO: Handle 'err' of type NotionApiClient.AppendBlockChildrenError, discriminated with 'err.payload.kind'
+}
+```
+
+</dd>
+</dl>
+
+### Usage as ApiResult
+
+<dl>
+<dd>
+
+```ts
+const result = await client.appendBlockChildren({
+  blockId: "00000000-0000-0000-0000-000000000000",
+  notionVersion: "2022-06-28",
+  body: {
+    children: [
+      {
+        object: Object1.Block,
+        id: "00000000-0000-0000-0000-000000000000",
+        type: Type1.Paragraph,
+        createdTime: new Date(Date.UTC(2024, 0, 15, 9, 30, 0)),
+        lastEditedTime: new Date(Date.UTC(2024, 0, 15, 9, 30, 0)),
+        hasChildren: true,
+      },
+    ],
+  },
+}).asApiResult();
+// TODO: Use 'result.status' and 'result.headers' to read the raw response status and headers
+if (result.ok) {
+  // TODO: Use 'result.value' of type PaginatedList
+} else {
+  // TODO: Handle 'result', discriminated with 'result.payload.kind'
 }
 ```
 
@@ -45,7 +91,7 @@ try {
 | Name | Type | Description |
 | --- | --- | --- |
 | <code>blockId</code> | <code>string</code> | The ID of the block to append children to. This can be a page ID to add content to a page. |
-| <code>notionVersion?</code> | <code>string</code> | The version of the Notion API to use. The current version is 2022-06-28. This header is required for all API requests. |
+| <code>notionVersion?</code> | <code>string</code> | The version of the Notion API to use. The current version is 2022-06-28. This header is required for all API requests.<br>**Default**: "2022-06-28" |
 | <code>body</code> | <code>[BlocksChildrenRequest](src/models/blocks-children-request.ts)</code> | - |
 
 </dd>
@@ -56,9 +102,17 @@ try {
 <dl>
 <dd>
 
-**OnSuccess**: <code>[PaginatedList](src/models/paginated-list.ts)</code>
+**Direct**: `await client.appendBlockChildren(request)`
 
-**OnError**: <code>[NotionApiClient.AppendBlockChildrenError](src/client.ts)</code>
+- **OnSuccess**: <code>[PaginatedList](src/models/paginated-list.ts)</code>
+- **OnError**: throws <code>[NotionApiClient.AppendBlockChildrenError](src/client.ts)</code>, with `err.payload` discriminated on `kind`
+
+**As ApiResult**: `await client.appendBlockChildren(request).asApiResult()`
+
+- **OnSuccess**: <code>[ApiResult](src/core/api-promise.ts)&lt;PaginatedList, NotionApiClient.AppendBlockChildrenError&gt;</code>, with `result.value` of type <code>[PaginatedList](src/models/paginated-list.ts)</code>
+- **OnError**: `result.payload` discriminated on `kind`, with `result.message`
+
+**Thrown**: <code>[NotionApiError](src/core/errors.ts)</code> on any operational failure — a caller abort and a programmer error stay outside the family and reach you raw
 
 </dd>
 </dl>
@@ -84,19 +138,41 @@ Sets a Block object, including page blocks, to archived: true using the ID speci
 </dd>
 </dl>
 
-### Usage
+### Direct Usage
 
 <dl>
 <dd>
 
 ```ts
 try {
-  const response = await client.deleteBlock({ blockId });
+  const response = await client.deleteBlock({
+    blockId: "00000000-0000-0000-0000-000000000000",
+    notionVersion: "2022-06-28",
+  });
   // TODO: Handle 'response' of type Block
 } catch (err) {
-  if (err instanceof NotionApiClient.DeleteBlockError && err.payload.kind === "error") {
-    // TODO: Handle 'err.payload.body' of type Error
-  }
+  // TODO: Handle 'err' of type NotionApiClient.DeleteBlockError, discriminated with 'err.payload.kind'
+}
+```
+
+</dd>
+</dl>
+
+### Usage as ApiResult
+
+<dl>
+<dd>
+
+```ts
+const result = await client.deleteBlock({
+  blockId: "00000000-0000-0000-0000-000000000000",
+  notionVersion: "2022-06-28",
+}).asApiResult();
+// TODO: Use 'result.status' and 'result.headers' to read the raw response status and headers
+if (result.ok) {
+  // TODO: Use 'result.value' of type Block
+} else {
+  // TODO: Handle 'result', discriminated with 'result.payload.kind'
 }
 ```
 
@@ -111,7 +187,7 @@ try {
 | Name | Type | Description |
 | --- | --- | --- |
 | <code>blockId</code> | <code>string</code> | The ID of the block to delete (archive). |
-| <code>notionVersion?</code> | <code>string</code> | The version of the Notion API to use. The current version is 2022-06-28. This header is required for all API requests. |
+| <code>notionVersion?</code> | <code>string</code> | The version of the Notion API to use. The current version is 2022-06-28. This header is required for all API requests.<br>**Default**: "2022-06-28" |
 
 </dd>
 </dl>
@@ -121,9 +197,17 @@ try {
 <dl>
 <dd>
 
-**OnSuccess**: <code>[Block](src/models/block.ts)</code>
+**Direct**: `await client.deleteBlock(request)`
 
-**OnError**: <code>[NotionApiClient.DeleteBlockError](src/client.ts)</code>
+- **OnSuccess**: <code>[Block](src/models/block.ts)</code>
+- **OnError**: throws <code>[NotionApiClient.DeleteBlockError](src/client.ts)</code>, with `err.payload` discriminated on `kind`
+
+**As ApiResult**: `await client.deleteBlock(request).asApiResult()`
+
+- **OnSuccess**: <code>[ApiResult](src/core/api-promise.ts)&lt;Block, NotionApiClient.DeleteBlockError&gt;</code>, with `result.value` of type <code>[Block](src/models/block.ts)</code>
+- **OnError**: `result.payload` discriminated on `kind`, with `result.message`
+
+**Thrown**: <code>[NotionApiError](src/core/errors.ts)</code> on any operational failure — a caller abort and a programmer error stay outside the family and reach you raw
 
 </dd>
 </dl>
@@ -149,19 +233,41 @@ Retrieves a Block object using the ID specified in the path. If the block is a p
 </dd>
 </dl>
 
-### Usage
+### Direct Usage
 
 <dl>
 <dd>
 
 ```ts
 try {
-  const response = await client.retrieveBlock({ blockId });
+  const response = await client.retrieveBlock({
+    blockId: "00000000-0000-0000-0000-000000000000",
+    notionVersion: "2022-06-28",
+  });
   // TODO: Handle 'response' of type Block
 } catch (err) {
-  if (err instanceof NotionApiClient.RetrieveBlockError && err.payload.kind === "error") {
-    // TODO: Handle 'err.payload.body' of type Error
-  }
+  // TODO: Handle 'err' of type NotionApiClient.RetrieveBlockError, discriminated with 'err.payload.kind'
+}
+```
+
+</dd>
+</dl>
+
+### Usage as ApiResult
+
+<dl>
+<dd>
+
+```ts
+const result = await client.retrieveBlock({
+  blockId: "00000000-0000-0000-0000-000000000000",
+  notionVersion: "2022-06-28",
+}).asApiResult();
+// TODO: Use 'result.status' and 'result.headers' to read the raw response status and headers
+if (result.ok) {
+  // TODO: Use 'result.value' of type Block
+} else {
+  // TODO: Handle 'result', discriminated with 'result.payload.kind'
 }
 ```
 
@@ -176,7 +282,7 @@ try {
 | Name | Type | Description |
 | --- | --- | --- |
 | <code>blockId</code> | <code>string</code> | The ID of the block to retrieve. |
-| <code>notionVersion?</code> | <code>string</code> | The version of the Notion API to use. The current version is 2022-06-28. This header is required for all API requests. |
+| <code>notionVersion?</code> | <code>string</code> | The version of the Notion API to use. The current version is 2022-06-28. This header is required for all API requests.<br>**Default**: "2022-06-28" |
 
 </dd>
 </dl>
@@ -186,9 +292,17 @@ try {
 <dl>
 <dd>
 
-**OnSuccess**: <code>[Block](src/models/block.ts)</code>
+**Direct**: `await client.retrieveBlock(request)`
 
-**OnError**: <code>[NotionApiClient.RetrieveBlockError](src/client.ts)</code>
+- **OnSuccess**: <code>[Block](src/models/block.ts)</code>
+- **OnError**: throws <code>[NotionApiClient.RetrieveBlockError](src/client.ts)</code>, with `err.payload` discriminated on `kind`
+
+**As ApiResult**: `await client.retrieveBlock(request).asApiResult()`
+
+- **OnSuccess**: <code>[ApiResult](src/core/api-promise.ts)&lt;Block, NotionApiClient.RetrieveBlockError&gt;</code>, with `result.value` of type <code>[Block](src/models/block.ts)</code>
+- **OnError**: `result.payload` discriminated on `kind`, with `result.message`
+
+**Thrown**: <code>[NotionApiError](src/core/errors.ts)</code> on any operational failure — a caller abort and a programmer error stay outside the family and reach you raw
 
 </dd>
 </dl>
@@ -214,19 +328,41 @@ Returns a paginated array of child block objects contained in the block using th
 </dd>
 </dl>
 
-### Usage
+### Direct Usage
 
 <dl>
 <dd>
 
 ```ts
 try {
-  const response = await client.retrieveBlockChildren({ blockId });
+  const response = await client.retrieveBlockChildren({
+    blockId: "00000000-0000-0000-0000-000000000000",
+    notionVersion: "2022-06-28",
+  });
   // TODO: Handle 'response' of type PaginatedList
 } catch (err) {
-  if (err instanceof NotionApiClient.RetrieveBlockChildrenError && err.payload.kind === "error") {
-    // TODO: Handle 'err.payload.body' of type Error
-  }
+  // TODO: Handle 'err' of type NotionApiClient.RetrieveBlockChildrenError, discriminated with 'err.payload.kind'
+}
+```
+
+</dd>
+</dl>
+
+### Usage as ApiResult
+
+<dl>
+<dd>
+
+```ts
+const result = await client.retrieveBlockChildren({
+  blockId: "00000000-0000-0000-0000-000000000000",
+  notionVersion: "2022-06-28",
+}).asApiResult();
+// TODO: Use 'result.status' and 'result.headers' to read the raw response status and headers
+if (result.ok) {
+  // TODO: Use 'result.value' of type PaginatedList
+} else {
+  // TODO: Handle 'result', discriminated with 'result.payload.kind'
 }
 ```
 
@@ -243,7 +379,7 @@ try {
 | <code>blockId</code> | <code>string</code> | The ID of the block whose children to retrieve. This can be a page ID to retrieve page content. |
 | <code>startCursor?</code> | <code>string</code> | Pagination cursor to continue fetching results. |
 | <code>pageSize?</code> | <code>number</code> | Maximum number of blocks to return (max 100). |
-| <code>notionVersion?</code> | <code>string</code> | The version of the Notion API to use. The current version is 2022-06-28. This header is required for all API requests. |
+| <code>notionVersion?</code> | <code>string</code> | The version of the Notion API to use. The current version is 2022-06-28. This header is required for all API requests.<br>**Default**: "2022-06-28" |
 
 </dd>
 </dl>
@@ -253,9 +389,17 @@ try {
 <dl>
 <dd>
 
-**OnSuccess**: <code>[PaginatedList](src/models/paginated-list.ts)</code>
+**Direct**: `await client.retrieveBlockChildren(request)`
 
-**OnError**: <code>[NotionApiClient.RetrieveBlockChildrenError](src/client.ts)</code>
+- **OnSuccess**: <code>[PaginatedList](src/models/paginated-list.ts)</code>
+- **OnError**: throws <code>[NotionApiClient.RetrieveBlockChildrenError](src/client.ts)</code>, with `err.payload` discriminated on `kind`
+
+**As ApiResult**: `await client.retrieveBlockChildren(request).asApiResult()`
+
+- **OnSuccess**: <code>[ApiResult](src/core/api-promise.ts)&lt;PaginatedList, NotionApiClient.RetrieveBlockChildrenError&gt;</code>, with `result.value` of type <code>[PaginatedList](src/models/paginated-list.ts)</code>
+- **OnError**: `result.payload` discriminated on `kind`, with `result.message`
+
+**Thrown**: <code>[NotionApiError](src/core/errors.ts)</code> on any operational failure — a caller abort and a programmer error stay outside the family and reach you raw
 
 </dd>
 </dl>
@@ -281,19 +425,43 @@ Updates the content of a block. The fields that can be updated depend on the blo
 </dd>
 </dl>
 
-### Usage
+### Direct Usage
 
 <dl>
 <dd>
 
 ```ts
 try {
-  const response = await client.updateBlock({ blockId, body });
+  const response = await client.updateBlock({
+    blockId: "00000000-0000-0000-0000-000000000000",
+    notionVersion: "2022-06-28",
+    body: {},
+  });
   // TODO: Handle 'response' of type Block
 } catch (err) {
-  if (err instanceof NotionApiClient.UpdateBlockError && err.payload.kind === "error") {
-    // TODO: Handle 'err.payload.body' of type Error
-  }
+  // TODO: Handle 'err' of type NotionApiClient.UpdateBlockError, discriminated with 'err.payload.kind'
+}
+```
+
+</dd>
+</dl>
+
+### Usage as ApiResult
+
+<dl>
+<dd>
+
+```ts
+const result = await client.updateBlock({
+  blockId: "00000000-0000-0000-0000-000000000000",
+  notionVersion: "2022-06-28",
+  body: {},
+}).asApiResult();
+// TODO: Use 'result.status' and 'result.headers' to read the raw response status and headers
+if (result.ok) {
+  // TODO: Use 'result.value' of type Block
+} else {
+  // TODO: Handle 'result', discriminated with 'result.payload.kind'
 }
 ```
 
@@ -308,7 +476,7 @@ try {
 | Name | Type | Description |
 | --- | --- | --- |
 | <code>blockId</code> | <code>string</code> | The ID of the block to update. |
-| <code>notionVersion?</code> | <code>string</code> | The version of the Notion API to use. The current version is 2022-06-28. This header is required for all API requests. |
+| <code>notionVersion?</code> | <code>string</code> | The version of the Notion API to use. The current version is 2022-06-28. This header is required for all API requests.<br>**Default**: "2022-06-28" |
 | <code>body</code> | <code>[BlocksRequest](src/models/blocks-request.ts)</code> | - |
 
 </dd>
@@ -319,9 +487,17 @@ try {
 <dl>
 <dd>
 
-**OnSuccess**: <code>[Block](src/models/block.ts)</code>
+**Direct**: `await client.updateBlock(request)`
 
-**OnError**: <code>[NotionApiClient.UpdateBlockError](src/client.ts)</code>
+- **OnSuccess**: <code>[Block](src/models/block.ts)</code>
+- **OnError**: throws <code>[NotionApiClient.UpdateBlockError](src/client.ts)</code>, with `err.payload` discriminated on `kind`
+
+**As ApiResult**: `await client.updateBlock(request).asApiResult()`
+
+- **OnSuccess**: <code>[ApiResult](src/core/api-promise.ts)&lt;Block, NotionApiClient.UpdateBlockError&gt;</code>, with `result.value` of type <code>[Block](src/models/block.ts)</code>
+- **OnError**: `result.payload` discriminated on `kind`, with `result.message`
+
+**Thrown**: <code>[NotionApiError](src/core/errors.ts)</code> on any operational failure — a caller abort and a programmer error stay outside the family and reach you raw
 
 </dd>
 </dl>

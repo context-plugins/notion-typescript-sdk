@@ -1,6 +1,11 @@
 import * as s from "../core/validation/index.js";
 import type { EnumSchema } from "../core/validation/schema.js";
 
+/**
+ * The type of block. Determines which type-specific content field is present. Common types include
+ * paragraph, heading_1, heading_2, heading_3, bulleted_list_item, numbered_list_item, to_do,
+ * toggle, code, image, divider, table, and many more.
+ */
 export const Type1 = {
   Paragraph: "paragraph",
   Heading1: "heading_1",

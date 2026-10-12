@@ -1,25 +1,55 @@
 import * as s from "../core/validation/index.js";
 import type { Schema } from "../core/validation/schema.js";
+import { object1Schema, type Object1 } from "./object1.js";
 import { parentSchema, type Parent } from "./parent.js";
 import { partialUserSchema, type PartialUser } from "./partial-user.js";
 import { type1Schema, type Type1 } from "./type1.js";
 
+/**
+ * A Block object represents a piece of content within a Notion page. Blocks are the building blocks
+ * of all page content and can be of many types including paragraphs, headings, lists, images, code,
+ * tables, and more. Blocks can contain other blocks as children, forming a tree structure.
+ */
 export type Block = {
-  object: "block";
+  /** Always "block" for block objects. */
+  object: Object1;
+  /** Unique identifier for the block. */
   id: string;
+  /**
+   * A Parent object represents the parent of a page, database, or block. The parent can be a
+   * workspace, page, database, or block.
+   */
   parent?: Parent;
+  /**
+   * The type of block. Determines which type-specific content field is present. Common types
+   * include paragraph, heading_1, heading_2, heading_3, bulleted_list_item, numbered_list_item,
+   * to_do, toggle, code, image, divider, table, and many more.
+   */
   type: Type1;
+  /** Date and time when the block was created (ISO 8601). */
   createdTime: Date;
+  /** Date and time when the block was last edited (ISO 8601). */
   lastEditedTime: Date;
+  /**
+   * A partial User object containing only the object type and ID. Used in created_by and
+   * last_edited_by fields.
+   */
   createdBy?: PartialUser;
+  /**
+   * A partial User object containing only the object type and ID. Used in created_by and
+   * last_edited_by fields.
+   */
   lastEditedBy?: PartialUser;
+  /** Whether the block has been archived. */
   archived?: boolean;
+  /** Whether the block is in the trash. */
   inTrash?: boolean;
+  /** Whether the block has child blocks nested within it. */
   hasChildren: boolean;
 };
 
 export const blockSchema: Schema<Block> = s.object<Block>({
-  object: s.literal("block"),
+  object: object1Schema,
   id: s.string(),
   parent: s.optional(s.lazy(() => parentSchema)),
   type: type1Schema,

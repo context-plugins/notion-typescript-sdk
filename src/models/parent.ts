@@ -2,11 +2,20 @@ import * as s from "../core/validation/index.js";
 import type { Schema } from "../core/validation/schema.js";
 import { typeSchema, type Type } from "./type.js";
 
+/**
+ * A Parent object represents the parent of a page, database, or block. The parent can be a
+ * workspace, page, database, or block.
+ */
 export type Parent = {
+  /** The type of parent. */
   type: Type;
+  /** The ID of the parent database. Present when type is "database_id". */
   databaseId?: string;
+  /** The ID of the parent page. Present when type is "page_id". */
   pageId?: string;
+  /** The ID of the parent block. Present when type is "block_id". */
   blockId?: string;
+  /** Always true when the parent is the workspace. Present when type is "workspace". */
   workspace?: boolean;
 };
 

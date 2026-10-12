@@ -6,7 +6,7 @@ Accessor: `client` (the client itself) · Source: `src/client.ts` · 5 operation
 
 Operations the spec leaves untagged are methods on the client rather than on a resource, so there is no accessor property to go through. The request type still lives in a namespace merged onto the exported class, so you write `NotionApiClient.AppendBlockChildrenRequest`.
 
-**Type sources**: every type an operation names, with the file that declares it and the schema value exported beside it. Import every name from `notion-api`; the `Source` path is where to **read** the shape, never what to import. `ResponseError` and the runtime error family are excluded — see sdk-map.md.
+**Type sources**: every type an operation names, with the file that declares it and the schema value exported beside it. Import every name from `notion-api`; the `Source` path is where to **read** the shape, never what to import. `ApiError`, the runtime error family and the file vocabulary are excluded — see sdk-map.md.
 
 ### appendBlockChildren
 
@@ -14,8 +14,9 @@ Operations the spec leaves untagged are methods on the client rather than on a r
 - **Wire**: `PATCH /blocks/{block_id}/children`
 - **Auth**: `bearerAuth`
 - **Request body**: `application/json` — the `body` field
+- **SDK-sent**: `header Idempotency-Key` (minted per call)
 - **Returns**: `PaginatedList`
-- **Error**: `NotionApiClient.AppendBlockChildrenError` — **typed arms**, narrowed on `err.payload.kind`
+- **Error**: `NotionApiError` with `kind: "api"`, an instance of `NotionApiClient.AppendBlockChildrenError` — **typed arms**, narrowed on `err.payload.kind`
 - **Error arms**: `"error"` [400] `Error` · `"error2"` [401] `Error` · `"error3"` [404] `Error` · `"error4"` [429] `Error` · `"undeclared"` [any other] `rawBody: ArrayBuffer`
 
 **Fields** — `NotionApiClient.AppendBlockChildrenRequest` (3):
@@ -38,8 +39,9 @@ Operations the spec leaves untagged are methods on the client rather than on a r
 - **Wire**: `DELETE /blocks/{block_id}`
 - **Auth**: `bearerAuth`
 - **Request body**: none — no `Content-Type` header is sent
+- **SDK-sent**: `header Idempotency-Key` (minted per call)
 - **Returns**: `Block`
-- **Error**: `NotionApiClient.DeleteBlockError` — **typed arms**, narrowed on `err.payload.kind`
+- **Error**: `NotionApiError` with `kind: "api"`, an instance of `NotionApiClient.DeleteBlockError` — **typed arms**, narrowed on `err.payload.kind`
 - **Error arms**: `"error"` [401] `Error` · `"error2"` [404] `Error` · `"error3"` [429] `Error` · `"undeclared"` [any other] `rawBody: ArrayBuffer`
 
 **Fields** — `NotionApiClient.DeleteBlockRequest` (2):
@@ -61,7 +63,7 @@ Operations the spec leaves untagged are methods on the client rather than on a r
 - **Auth**: `bearerAuth`
 - **Request body**: none — no `Content-Type` header is sent
 - **Returns**: `Block`
-- **Error**: `NotionApiClient.RetrieveBlockError` — **typed arms**, narrowed on `err.payload.kind`
+- **Error**: `NotionApiError` with `kind: "api"`, an instance of `NotionApiClient.RetrieveBlockError` — **typed arms**, narrowed on `err.payload.kind`
 - **Error arms**: `"error"` [401] `Error` · `"error2"` [404] `Error` · `"error3"` [429] `Error` · `"undeclared"` [any other] `rawBody: ArrayBuffer`
 
 **Fields** — `NotionApiClient.RetrieveBlockRequest` (2):
@@ -83,7 +85,7 @@ Operations the spec leaves untagged are methods on the client rather than on a r
 - **Auth**: `bearerAuth`
 - **Request body**: none — no `Content-Type` header is sent
 - **Returns**: `PaginatedList`
-- **Error**: `NotionApiClient.RetrieveBlockChildrenError` — **typed arms**, narrowed on `err.payload.kind`
+- **Error**: `NotionApiError` with `kind: "api"`, an instance of `NotionApiClient.RetrieveBlockChildrenError` — **typed arms**, narrowed on `err.payload.kind`
 - **Error arms**: `"error"` [401] `Error` · `"error2"` [404] `Error` · `"error3"` [429] `Error` · `"undeclared"` [any other] `rawBody: ArrayBuffer`
 
 **Fields** — `NotionApiClient.RetrieveBlockChildrenRequest` (4):
@@ -106,8 +108,9 @@ Operations the spec leaves untagged are methods on the client rather than on a r
 - **Wire**: `PATCH /blocks/{block_id}`
 - **Auth**: `bearerAuth`
 - **Request body**: `application/json` — the `body` field
+- **SDK-sent**: `header Idempotency-Key` (minted per call)
 - **Returns**: `Block`
-- **Error**: `NotionApiClient.UpdateBlockError` — **typed arms**, narrowed on `err.payload.kind`
+- **Error**: `NotionApiError` with `kind: "api"`, an instance of `NotionApiClient.UpdateBlockError` — **typed arms**, narrowed on `err.payload.kind`
 - **Error arms**: `"error"` [400] `Error` · `"error2"` [401] `Error` · `"error3"` [404] `Error` · `"error4"` [429] `Error` · `"undeclared"` [any other] `rawBody: ArrayBuffer`
 
 **Fields** — `NotionApiClient.UpdateBlockRequest` (3):

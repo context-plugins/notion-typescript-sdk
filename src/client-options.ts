@@ -1,17 +1,20 @@
-import type { FetchLike } from "./core/api-request.js";
 import type { TokenProvider } from "./core/auth/credentials.js";
-import { ServerEnvironment, type ServerOptions } from "./servers.js";
+import type { CoreClientOptions } from "./core/client-options.js";
 
-export type ClientOptions = {
-  readonly serverEnvironment: ServerEnvironment;
-  readonly serverOptions: ServerOptions;
-  readonly timeout: number;
-  readonly fetch?: FetchLike | undefined;
+export type ClientOptions = SdkClientOptions & CoreClientOptions;
+
+type SdkClientOptions = ServerOptions & {
+  /**
+   * Notion API uses bearer token authentication. Obtain an integration token from
+   * https://www.notion.so/my-integrations. Pass the token in the Authorization header as "Bearer
+   * {token}".
+   */
   readonly bearerAuth?: TokenProvider | undefined;
 };
 
-export const DEFAULT_CLIENT_OPTIONS: ClientOptions = {
-  serverEnvironment: ServerEnvironment.Production,
-  serverOptions: {},
-  timeout: 60_000,
+type ServerOptions = {
+  /** Notion API Production Server */
+  readonly serverOptions?: {
+    baseUrl?: string;
+  };
 };
