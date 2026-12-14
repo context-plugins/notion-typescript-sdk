@@ -1,11 +1,11 @@
 import * as s from "../core/validation/index.js";
-import type { Schema } from "../core/validation/schema.js";
-import { object3Schema, type Object3 } from "./object3.js";
+import type { JsonValue, Schema } from "../core/validation/schema.js";
+import { objectErrorSchema, type ObjectError } from "./object-error.js";
 
 /** An error response from the Notion API. */
 export type Error = {
   /** Always "error" for error responses. */
-  object: Object3;
+  object: ObjectError;
   /** The HTTP status code. */
   status: number;
   /**
@@ -19,15 +19,20 @@ export type Error = {
   message: string;
   /** A unique identifier for the failed request. */
   requestId?: string;
+  /** Properties the service sent or accepts beyond those declared. */
+  additionalProperties?: Record<string, JsonValue>;
 };
 
-export const errorSchema: Schema<Error> = s.object<Error>({
-  object: object3Schema,
-  status: s.int(),
-  code: s.string(),
-  message: s.string(),
-  requestId: s.optional(s.string()),
-  _keysMap: {
-    requestId: "request_id",
+export const errorSchema: Schema<Error> = s.object<Error>(
+  {
+    object: objectErrorSchema,
+    status: s.int(),
+    code: s.string(),
+    message: s.string(),
+    requestId: s.optional(s.string()),
+    _keysMap: {
+      requestId: "request_id",
+    },
   },
-});
+  { additionalProperties: s.json() },
+);

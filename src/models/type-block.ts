@@ -6,7 +6,7 @@ import type { EnumSchema } from "../core/validation/schema.js";
  * paragraph, heading_1, heading_2, heading_3, bulleted_list_item, numbered_list_item, to_do,
  * toggle, code, image, divider, table, and many more.
  */
-export const Type1 = {
+export const TypeBlock = {
   Paragraph: "paragraph",
   Heading1: "heading_1",
   Heading2: "heading_2",
@@ -40,6 +40,6 @@ export const Type1 = {
   Audio: "audio",
   Breadcrumb: "breadcrumb",
 } as const;
-export type Type1 = (typeof Type1)[keyof typeof Type1] | (string & {});
+export type TypeBlock = (typeof TypeBlock)[keyof typeof TypeBlock] | (string & {});
 
-export const type1Schema: EnumSchema<Type1> = s.enumOf<Type1>(Type1);
+export const typeBlockSchema: EnumSchema<TypeBlock> = s.enumOf<TypeBlock>(TypeBlock);

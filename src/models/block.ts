@@ -1,9 +1,9 @@
 import * as s from "../core/validation/index.js";
-import type { Schema } from "../core/validation/schema.js";
-import { object1Schema, type Object1 } from "./object1.js";
+import type { JsonValue, Schema } from "../core/validation/schema.js";
+import { objectBlockSchema, type ObjectBlock } from "./object-block.js";
 import { parentSchema, type Parent } from "./parent.js";
 import { partialUserSchema, type PartialUser } from "./partial-user.js";
-import { type1Schema, type Type1 } from "./type1.js";
+import { typeBlockSchema, type TypeBlock } from "./type-block.js";
 
 /**
  * A Block object represents a piece of content within a Notion page. Blocks are the building blocks
@@ -12,7 +12,7 @@ import { type1Schema, type Type1 } from "./type1.js";
  */
 export type Block = {
   /** Always "block" for block objects. */
-  object: Object1;
+  object: ObjectBlock;
   /** Unique identifier for the block. */
   id: string;
   /**
@@ -25,7 +25,7 @@ export type Block = {
    * include paragraph, heading_1, heading_2, heading_3, bulleted_list_item, numbered_list_item,
    * to_do, toggle, code, image, divider, table, and many more.
    */
-  type: Type1;
+  type: TypeBlock;
   /** Date and time when the block was created (ISO 8601). */
   createdTime: Date;
   /** Date and time when the block was last edited (ISO 8601). */
@@ -46,26 +46,31 @@ export type Block = {
   inTrash?: boolean;
   /** Whether the block has child blocks nested within it. */
   hasChildren: boolean;
+  /** Properties the service sent or accepts beyond those declared. */
+  additionalProperties?: Record<string, JsonValue>;
 };
 
-export const blockSchema: Schema<Block> = s.object<Block>({
-  object: object1Schema,
-  id: s.string(),
-  parent: s.optional(s.lazy(() => parentSchema)),
-  type: type1Schema,
-  createdTime: s.dateTime(),
-  lastEditedTime: s.dateTime(),
-  createdBy: s.optional(s.lazy(() => partialUserSchema)),
-  lastEditedBy: s.optional(s.lazy(() => partialUserSchema)),
-  archived: s.optional(s.boolean()),
-  inTrash: s.optional(s.boolean()),
-  hasChildren: s.boolean(),
-  _keysMap: {
-    createdTime: "created_time",
-    lastEditedTime: "last_edited_time",
-    createdBy: "created_by",
-    lastEditedBy: "last_edited_by",
-    inTrash: "in_trash",
-    hasChildren: "has_children",
+export const blockSchema: Schema<Block> = s.object<Block>(
+  {
+    object: objectBlockSchema,
+    id: s.string(),
+    parent: s.optional(s.lazy(() => parentSchema)),
+    type: typeBlockSchema,
+    createdTime: s.dateTime(),
+    lastEditedTime: s.dateTime(),
+    createdBy: s.optional(s.lazy(() => partialUserSchema)),
+    lastEditedBy: s.optional(s.lazy(() => partialUserSchema)),
+    archived: s.optional(s.boolean()),
+    inTrash: s.optional(s.boolean()),
+    hasChildren: s.boolean(),
+    _keysMap: {
+      createdTime: "created_time",
+      lastEditedTime: "last_edited_time",
+      createdBy: "created_by",
+      lastEditedBy: "last_edited_by",
+      inTrash: "in_trash",
+      hasChildren: "has_children",
+    },
   },
-});
+  { additionalProperties: s.json() },
+);

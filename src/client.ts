@@ -1,15 +1,20 @@
 import { buildAuthSchemes, type AuthSchemes } from "./auth-schemes.js";
 import type { ClientOptions } from "./client-options.js";
-import { ApiError, type Declared, type ErrorDecoders, type ErrorPayload } from "./core/api-error.js";
+import { ApiError, type Declared, type Undeclared } from "./core/api-error.js";
 import type { ApiPromise } from "./core/api-promise.js";
 import type { RequestOptions } from "./core/api-request.js";
 import { buildCoreClientOptions } from "./core/client-options.js";
 import { RawClient } from "./core/raw-client.js";
+import type { ErrorDecoders } from "./core/response-decoder.js";
 import * as host from "./core/runtime-environment.js";
 import { uuid } from "./core/uuid.js";
 import * as s from "./core/validation/index.js";
+import type { Schema } from "./core/validation/schema.js";
 import { blockSchema, type Block } from "./models/block.js";
-import { blocksChildrenRequestSchema, type BlocksChildrenRequest } from "./models/blocks-children-request.js";
+import {
+  blocksChildrenRequestInternalSchema,
+  type BlocksChildrenRequest,
+} from "./models/blocks-children-request.js";
 import { blocksRequestSchema, type BlocksRequest } from "./models/blocks-request.js";
 import { errorSchema, type Error } from "./models/error.js";
 import { paginatedListSchema, type PaginatedList } from "./models/paginated-list.js";
@@ -29,7 +34,7 @@ export class NotionApiClient {
 
   constructor(options: ClientOptions = {}) {
     this.#rawClient = new RawClient({
-      ...buildCoreClientOptions(options, "NOTION_API_CLIENT_LOG"),
+      ...buildCoreClientOptions(options, "NOTION_API_LOG"),
       defaultHeaders: [
         { name: "User-Agent", value: "NotionApiClient/0.1.0 TypeScript", schema: s.string() },
         { name: "X-APIMatic-Lang", value: "TypeScript", schema: s.string() },
@@ -83,7 +88,7 @@ export class NotionApiClient {
           },
           { name: "Idempotency-Key", value: uuid(), schema: s.string() },
         ],
-        body: { kind: "json", value: request.body, schema: blocksChildrenRequestSchema },
+        body: { kind: "json", value: request.body, schema: blocksChildrenRequestInternalSchema },
       },
       {
         success: { kind: "json", schema: paginatedListSchema },
@@ -296,12 +301,12 @@ export namespace NotionApiClient {
   };
 
   export class AppendBlockChildrenError extends ApiError {
-    declare readonly payload: ErrorPayload<
+    declare readonly payload:
       | Declared<"error", Error>
       | Declared<"error2", Error>
       | Declared<"error3", Error>
       | Declared<"error4", Error>
-    >;
+      | Undeclared;
 
     static readonly errors: ErrorDecoders<AppendBlockChildrenError> = [
       { on: 400, kind: "error", decode: { kind: "json", schema: errorSchema } },
@@ -324,9 +329,11 @@ export namespace NotionApiClient {
   };
 
   export class DeleteBlockError extends ApiError {
-    declare readonly payload: ErrorPayload<
-      Declared<"error", Error> | Declared<"error2", Error> | Declared<"error3", Error>
-    >;
+    declare readonly payload:
+      | Declared<"error", Error>
+      | Declared<"error2", Error>
+      | Declared<"error3", Error>
+      | Undeclared;
 
     static readonly errors: ErrorDecoders<DeleteBlockError> = [
       { on: 401, kind: "error", decode: { kind: "json", schema: errorSchema } },
@@ -348,9 +355,11 @@ export namespace NotionApiClient {
   };
 
   export class RetrieveBlockError extends ApiError {
-    declare readonly payload: ErrorPayload<
-      Declared<"error", Error> | Declared<"error2", Error> | Declared<"error3", Error>
-    >;
+    declare readonly payload:
+      | Declared<"error", Error>
+      | Declared<"error2", Error>
+      | Declared<"error3", Error>
+      | Undeclared;
 
     static readonly errors: ErrorDecoders<RetrieveBlockError> = [
       { on: 401, kind: "error", decode: { kind: "json", schema: errorSchema } },
@@ -378,10 +387,21 @@ export namespace NotionApiClient {
     notionVersion?: string;
   };
 
+  export const retrieveBlockChildrenRequestSchema: Schema<RetrieveBlockChildrenRequest> = s.lazySchema(() =>
+    s.object<RetrieveBlockChildrenRequest>({
+      blockId: s.string(),
+      startCursor: s.optional(s.string()),
+      pageSize: s.optional(s.int().check(s.lte(100))),
+      notionVersion: s.defaulted(s.string(), "2022-06-28"),
+    }),
+  );
+
   export class RetrieveBlockChildrenError extends ApiError {
-    declare readonly payload: ErrorPayload<
-      Declared<"error", Error> | Declared<"error2", Error> | Declared<"error3", Error>
-    >;
+    declare readonly payload:
+      | Declared<"error", Error>
+      | Declared<"error2", Error>
+      | Declared<"error3", Error>
+      | Undeclared;
 
     static readonly errors: ErrorDecoders<RetrieveBlockChildrenError> = [
       { on: 401, kind: "error", decode: { kind: "json", schema: errorSchema } },
@@ -404,12 +424,12 @@ export namespace NotionApiClient {
   };
 
   export class UpdateBlockError extends ApiError {
-    declare readonly payload: ErrorPayload<
+    declare readonly payload:
       | Declared<"error", Error>
       | Declared<"error2", Error>
       | Declared<"error3", Error>
       | Declared<"error4", Error>
-    >;
+      | Undeclared;
 
     static readonly errors: ErrorDecoders<UpdateBlockError> = [
       { on: 400, kind: "error", decode: { kind: "json", schema: errorSchema } },

@@ -31,9 +31,9 @@ try {
     body: {
       children: [
         {
-          object: Object1.Block,
+          object: ObjectBlock.Block,
           id: "00000000-0000-0000-0000-000000000000",
-          type: Type1.Paragraph,
+          type: TypeBlock.Paragraph,
           createdTime: new Date(Date.UTC(2024, 0, 15, 9, 30, 0)),
           lastEditedTime: new Date(Date.UTC(2024, 0, 15, 9, 30, 0)),
           hasChildren: true,
@@ -56,22 +56,24 @@ try {
 <dd>
 
 ```ts
-const result = await client.appendBlockChildren({
-  blockId: "00000000-0000-0000-0000-000000000000",
-  notionVersion: "2022-06-28",
-  body: {
-    children: [
-      {
-        object: Object1.Block,
-        id: "00000000-0000-0000-0000-000000000000",
-        type: Type1.Paragraph,
-        createdTime: new Date(Date.UTC(2024, 0, 15, 9, 30, 0)),
-        lastEditedTime: new Date(Date.UTC(2024, 0, 15, 9, 30, 0)),
-        hasChildren: true,
-      },
-    ],
-  },
-}).asApiResult();
+const result = await client
+  .appendBlockChildren({
+    blockId: "00000000-0000-0000-0000-000000000000",
+    notionVersion: "2022-06-28",
+    body: {
+      children: [
+        {
+          object: ObjectBlock.Block,
+          id: "00000000-0000-0000-0000-000000000000",
+          type: TypeBlock.Paragraph,
+          createdTime: new Date(Date.UTC(2024, 0, 15, 9, 30, 0)),
+          lastEditedTime: new Date(Date.UTC(2024, 0, 15, 9, 30, 0)),
+          hasChildren: true,
+        },
+      ],
+    },
+  })
+  .asApiResult();
 // TODO: Use 'result.status' and 'result.headers' to read the raw response status and headers
 if (result.ok) {
   // TODO: Use 'result.value' of type PaginatedList
@@ -164,10 +166,9 @@ try {
 <dd>
 
 ```ts
-const result = await client.deleteBlock({
-  blockId: "00000000-0000-0000-0000-000000000000",
-  notionVersion: "2022-06-28",
-}).asApiResult();
+const result = await client
+  .deleteBlock({ blockId: "00000000-0000-0000-0000-000000000000", notionVersion: "2022-06-28" })
+  .asApiResult();
 // TODO: Use 'result.status' and 'result.headers' to read the raw response status and headers
 if (result.ok) {
   // TODO: Use 'result.value' of type Block
@@ -259,10 +260,9 @@ try {
 <dd>
 
 ```ts
-const result = await client.retrieveBlock({
-  blockId: "00000000-0000-0000-0000-000000000000",
-  notionVersion: "2022-06-28",
-}).asApiResult();
+const result = await client
+  .retrieveBlock({ blockId: "00000000-0000-0000-0000-000000000000", notionVersion: "2022-06-28" })
+  .asApiResult();
 // TODO: Use 'result.status' and 'result.headers' to read the raw response status and headers
 if (result.ok) {
   // TODO: Use 'result.value' of type Block
@@ -354,10 +354,9 @@ try {
 <dd>
 
 ```ts
-const result = await client.retrieveBlockChildren({
-  blockId: "00000000-0000-0000-0000-000000000000",
-  notionVersion: "2022-06-28",
-}).asApiResult();
+const result = await client
+  .retrieveBlockChildren({ blockId: "00000000-0000-0000-0000-000000000000", notionVersion: "2022-06-28" })
+  .asApiResult();
 // TODO: Use 'result.status' and 'result.headers' to read the raw response status and headers
 if (result.ok) {
   // TODO: Use 'result.value' of type PaginatedList
@@ -452,11 +451,9 @@ try {
 <dd>
 
 ```ts
-const result = await client.updateBlock({
-  blockId: "00000000-0000-0000-0000-000000000000",
-  notionVersion: "2022-06-28",
-  body: {},
-}).asApiResult();
+const result = await client
+  .updateBlock({ blockId: "00000000-0000-0000-0000-000000000000", notionVersion: "2022-06-28", body: {} })
+  .asApiResult();
 // TODO: Use 'result.status' and 'result.headers' to read the raw response status and headers
 if (result.ok) {
   // TODO: Use 'result.value' of type Block
