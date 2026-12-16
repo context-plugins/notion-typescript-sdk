@@ -1,23 +1,15 @@
 import { buildAuthSchemes, type AuthSchemes } from "./auth-schemes.js";
 import type { ClientOptions } from "./client-options.js";
-import { ApiError, type Declared, type Undeclared } from "./core/api-error.js";
-import type { ApiPromise } from "./core/api-promise.js";
-import type { RequestOptions } from "./core/api-request.js";
 import { buildCoreClientOptions } from "./core/client-options.js";
 import { RawClient } from "./core/raw-client.js";
-import type { ErrorDecoders } from "./core/response-decoder.js";
 import * as host from "./core/runtime-environment.js";
-import { uuid } from "./core/uuid.js";
 import * as s from "./core/validation/index.js";
-import type { Schema } from "./core/validation/schema.js";
-import { blockSchema, type Block } from "./models/block.js";
-import {
-  blocksChildrenRequestInternalSchema,
-  type BlocksChildrenRequest,
-} from "./models/blocks-children-request.js";
-import { blocksRequestSchema, type BlocksRequest } from "./models/blocks-request.js";
-import { errorSchema, type Error } from "./models/error.js";
-import { paginatedListSchema, type PaginatedList } from "./models/paginated-list.js";
+import { Blocks } from "./resources/blocks.js";
+import { Comments } from "./resources/comments.js";
+import { Databases } from "./resources/databases.js";
+import { Pages } from "./resources/pages.js";
+import { Search } from "./resources/search.js";
+import { Users } from "./resources/users.js";
 import { buildServers, type Servers } from "./servers.js";
 
 /**
@@ -31,6 +23,12 @@ export class NotionApiClient {
   readonly #rawClient: RawClient;
   readonly #servers: Servers;
   readonly #auth: AuthSchemes;
+  #blocks?: Blocks;
+  #comments?: Comments;
+  #databases?: Databases;
+  #pages?: Pages;
+  #search?: Search;
+  #users?: Users;
 
   constructor(options: ClientOptions = {}) {
     this.#rawClient = new RawClient({
@@ -53,389 +51,56 @@ export class NotionApiClient {
   }
 
   /**
-   * Notion Append block children
-   *
-   * @remarks
-   * Creates and appends new children blocks to the parent block specified by block_id. Returns the
-   * updated parent block. Blocks can be appended to pages, or to other blocks that support
-   * children. The maximum number of blocks that can be appended in a single request is 100.
-   *
-   * @returns Block children successfully appended.
-   *
-   * @throws {@link NotionApiClient.AppendBlockChildrenError} when the API answers with an error
-   * status — narrow on `err.payload.kind`
-   *
-   * @throws {@link NotionApiError} when no usable response was produced: a connection failure, a
-   * timeout, a body that would not decode, a value that would not encode, or a credential that
-   * could not be obtained
+   * Blocks are the fundamental units of content in Notion. Every page is composed of blocks, which
+   * can be paragraphs, headings, images, tables, lists, and many other types. Blocks can have
+   * children, forming a tree structure. Use these endpoints to retrieve, update, delete blocks and
+   * manage block children.
    */
-  appendBlockChildren(
-    request: NotionApiClient.AppendBlockChildrenRequest,
-    options?: RequestOptions,
-  ): ApiPromise<PaginatedList, NotionApiClient.AppendBlockChildrenError> {
-    return this.#rawClient.execute(
-      {
-        method: "PATCH",
-        urlTemplate: this.#servers.default("/blocks/{block_id}/children"),
-        auth: this.#auth.bearerAuth,
-        pathParams: [{ name: "block_id", value: request.blockId, schema: s.string() }],
-        query: [],
-        headers: [
-          {
-            name: "Notion-Version",
-            value: request.notionVersion,
-            schema: s.defaulted(s.string(), "2022-06-28"),
-          },
-          { name: "Idempotency-Key", value: uuid(), schema: s.string() },
-        ],
-        body: { kind: "json", value: request.body, schema: blocksChildrenRequestInternalSchema },
-      },
-      {
-        success: { kind: "json", schema: paginatedListSchema },
-        errorFactory: NotionApiClient.AppendBlockChildrenError,
-      },
-      options,
-    );
+  get blocks(): Blocks {
+    return (this.#blocks ??= new Blocks(this.#rawClient, this.#servers, this.#auth));
   }
 
   /**
-   * Notion Delete a block
-   *
-   * @remarks
-   * Sets a Block object, including page blocks, to archived: true using the ID specified in the
-   * path. This is equivalent to trashing the block in the Notion UI. To restore an archived block,
-   * use the update block endpoint to set archived to false.
-   *
-   * @returns Block successfully deleted (archived).
-   *
-   * @throws {@link NotionApiClient.DeleteBlockError} when the API answers with an error status —
-   * narrow on `err.payload.kind`
-   *
-   * @throws {@link NotionApiError} when no usable response was produced: a connection failure, a
-   * timeout, a body that would not decode, a value that would not encode, or a credential that
-   * could not be obtained
+   * Comments allow integrations to read and create comments on pages and blocks within Notion.
+   * Comments support rich text content and are associated with discussion threads.
    */
-  deleteBlock(
-    request: NotionApiClient.DeleteBlockRequest,
-    options?: RequestOptions,
-  ): ApiPromise<Block, NotionApiClient.DeleteBlockError> {
-    return this.#rawClient.execute(
-      {
-        method: "DELETE",
-        urlTemplate: this.#servers.default("/blocks/{block_id}"),
-        auth: this.#auth.bearerAuth,
-        pathParams: [{ name: "block_id", value: request.blockId, schema: s.string() }],
-        query: [],
-        headers: [
-          {
-            name: "Notion-Version",
-            value: request.notionVersion,
-            schema: s.defaulted(s.string(), "2022-06-28"),
-          },
-          { name: "Idempotency-Key", value: uuid(), schema: s.string() },
-        ],
-        body: { kind: "empty" },
-      },
-      {
-        success: { kind: "json", schema: blockSchema },
-        errorFactory: NotionApiClient.DeleteBlockError,
-      },
-      options,
-    );
+  get comments(): Comments {
+    return (this.#comments ??= new Comments(this.#rawClient, this.#servers, this.#auth));
   }
 
   /**
-   * Notion Retrieve a block
-   *
-   * @remarks
-   * Retrieves a Block object using the ID specified in the path. If the block is a page, the page
-   * properties will be returned. The block's children are not included; use the retrieve block
-   * children endpoint to get them.
-   *
-   * @returns Block successfully retrieved.
-   *
-   * @throws {@link NotionApiClient.RetrieveBlockError} when the API answers with an error status —
-   * narrow on `err.payload.kind`
-   *
-   * @throws {@link NotionApiError} when no usable response was produced: a connection failure, a
-   * timeout, a body that would not decode, a value that would not encode, or a credential that
-   * could not be obtained
+   * Databases are collections of Notion pages organized with a shared schema of properties. Each
+   * database defines columns (properties) that all its pages share. Databases support filtering,
+   * sorting, and querying. Use these endpoints to create, retrieve, update, and query databases.
    */
-  retrieveBlock(
-    request: NotionApiClient.RetrieveBlockRequest,
-    options?: RequestOptions,
-  ): ApiPromise<Block, NotionApiClient.RetrieveBlockError> {
-    return this.#rawClient.execute(
-      {
-        method: "GET",
-        urlTemplate: this.#servers.default("/blocks/{block_id}"),
-        auth: this.#auth.bearerAuth,
-        pathParams: [{ name: "block_id", value: request.blockId, schema: s.string() }],
-        query: [],
-        headers: [
-          {
-            name: "Notion-Version",
-            value: request.notionVersion,
-            schema: s.defaulted(s.string(), "2022-06-28"),
-          },
-        ],
-        body: { kind: "empty" },
-      },
-      {
-        success: { kind: "json", schema: blockSchema },
-        errorFactory: NotionApiClient.RetrieveBlockError,
-      },
-      options,
-    );
+  get databases(): Databases {
+    return (this.#databases ??= new Databases(this.#rawClient, this.#servers, this.#auth));
   }
 
   /**
-   * Notion Retrieve block children
-   *
-   * @remarks
-   * Returns a paginated array of child block objects contained in the block using the ID specified.
-   * This is used to read page content by passing a page ID as the block_id. Responses include a
-   * maximum of 100 blocks per request and are returned in the order they appear in the parent
-   * block.
-   *
-   * @returns Block children successfully retrieved.
-   *
-   * @throws {@link NotionApiClient.RetrieveBlockChildrenError} when the API answers with an error
-   * status — narrow on `err.payload.kind`
-   *
-   * @throws {@link NotionApiError} when no usable response was produced: a connection failure, a
-   * timeout, a body that would not decode, a value that would not encode, or a credential that
-   * could not be obtained
+   * Pages represent documents in Notion workspaces. They can exist as standalone pages or as
+   * entries within a database. Pages contain properties (metadata) and content composed of blocks.
+   * Use these endpoints to create, retrieve, update, archive, and manage page properties and
+   * content.
    */
-  retrieveBlockChildren(
-    request: NotionApiClient.RetrieveBlockChildrenRequest,
-    options?: RequestOptions,
-  ): ApiPromise<PaginatedList, NotionApiClient.RetrieveBlockChildrenError> {
-    return this.#rawClient.execute(
-      {
-        method: "GET",
-        urlTemplate: this.#servers.default("/blocks/{block_id}/children"),
-        auth: this.#auth.bearerAuth,
-        pathParams: [{ name: "block_id", value: request.blockId, schema: s.string() }],
-        query: [
-          { name: "start_cursor", value: request.startCursor, schema: s.optional(s.string()) },
-          { name: "page_size", value: request.pageSize, schema: s.optional(s.int()) },
-        ],
-        headers: [
-          {
-            name: "Notion-Version",
-            value: request.notionVersion,
-            schema: s.defaulted(s.string(), "2022-06-28"),
-          },
-        ],
-        body: { kind: "empty" },
-      },
-      {
-        success: { kind: "json", schema: paginatedListSchema },
-        errorFactory: NotionApiClient.RetrieveBlockChildrenError,
-      },
-      options,
-    );
+  get pages(): Pages {
+    return (this.#pages ??= new Pages(this.#rawClient, this.#servers, this.#auth));
   }
 
   /**
-   * Notion Update a block
-   *
-   * @remarks
-   * Updates the content of a block. The fields that can be updated depend on the block type. Blocks
-   * can also be archived by setting the archived field to true.
-   *
-   * @returns Block successfully updated.
-   *
-   * @throws {@link NotionApiClient.UpdateBlockError} when the API answers with an error status —
-   * narrow on `err.payload.kind`
-   *
-   * @throws {@link NotionApiError} when no usable response was produced: a connection failure, a
-   * timeout, a body that would not decode, a value that would not encode, or a credential that
-   * could not be obtained
+   * Search allows querying across all pages and databases that the integration has access to.
+   * Results can be filtered by object type and sorted by relevance or last edited time.
    */
-  updateBlock(
-    request: NotionApiClient.UpdateBlockRequest,
-    options?: RequestOptions,
-  ): ApiPromise<Block, NotionApiClient.UpdateBlockError> {
-    return this.#rawClient.execute(
-      {
-        method: "PATCH",
-        urlTemplate: this.#servers.default("/blocks/{block_id}"),
-        auth: this.#auth.bearerAuth,
-        pathParams: [{ name: "block_id", value: request.blockId, schema: s.string() }],
-        query: [],
-        headers: [
-          {
-            name: "Notion-Version",
-            value: request.notionVersion,
-            schema: s.defaulted(s.string(), "2022-06-28"),
-          },
-          { name: "Idempotency-Key", value: uuid(), schema: s.string() },
-        ],
-        body: { kind: "json", value: request.body, schema: blocksRequestSchema },
-      },
-      {
-        success: { kind: "json", schema: blockSchema },
-        errorFactory: NotionApiClient.UpdateBlockError,
-      },
-      options,
-    );
-  }
-}
-
-export namespace NotionApiClient {
-  export type AppendBlockChildrenRequest = {
-    /**
-     * The ID of the block to append children to. This can be a page ID to add content to a page.
-     */
-    blockId: string;
-    /**
-     * The version of the Notion API to use. The current version is 2022-06-28. This header is
-     * required for all API requests.
-     *
-     * @default "2022-06-28"
-     */
-    notionVersion?: string;
-    body: BlocksChildrenRequest;
-  };
-
-  export class AppendBlockChildrenError extends ApiError {
-    declare readonly payload:
-      | Declared<"error", Error>
-      | Declared<"error2", Error>
-      | Declared<"error3", Error>
-      | Declared<"error4", Error>
-      | Undeclared;
-
-    static readonly errors: ErrorDecoders<AppendBlockChildrenError> = [
-      { on: 400, kind: "error", decode: { kind: "json", schema: errorSchema } },
-      { on: 401, kind: "error2", decode: { kind: "json", schema: errorSchema } },
-      { on: 404, kind: "error3", decode: { kind: "json", schema: errorSchema } },
-      { on: 429, kind: "error4", decode: { kind: "json", schema: errorSchema } },
-    ];
+  get search(): Search {
+    return (this.#search ??= new Search(this.#rawClient, this.#servers, this.#auth));
   }
 
-  export type DeleteBlockRequest = {
-    /** The ID of the block to delete (archive). */
-    blockId: string;
-    /**
-     * The version of the Notion API to use. The current version is 2022-06-28. This header is
-     * required for all API requests.
-     *
-     * @default "2022-06-28"
-     */
-    notionVersion?: string;
-  };
-
-  export class DeleteBlockError extends ApiError {
-    declare readonly payload:
-      | Declared<"error", Error>
-      | Declared<"error2", Error>
-      | Declared<"error3", Error>
-      | Undeclared;
-
-    static readonly errors: ErrorDecoders<DeleteBlockError> = [
-      { on: 401, kind: "error", decode: { kind: "json", schema: errorSchema } },
-      { on: 404, kind: "error2", decode: { kind: "json", schema: errorSchema } },
-      { on: 429, kind: "error3", decode: { kind: "json", schema: errorSchema } },
-    ];
-  }
-
-  export type RetrieveBlockRequest = {
-    /** The ID of the block to retrieve. */
-    blockId: string;
-    /**
-     * The version of the Notion API to use. The current version is 2022-06-28. This header is
-     * required for all API requests.
-     *
-     * @default "2022-06-28"
-     */
-    notionVersion?: string;
-  };
-
-  export class RetrieveBlockError extends ApiError {
-    declare readonly payload:
-      | Declared<"error", Error>
-      | Declared<"error2", Error>
-      | Declared<"error3", Error>
-      | Undeclared;
-
-    static readonly errors: ErrorDecoders<RetrieveBlockError> = [
-      { on: 401, kind: "error", decode: { kind: "json", schema: errorSchema } },
-      { on: 404, kind: "error2", decode: { kind: "json", schema: errorSchema } },
-      { on: 429, kind: "error3", decode: { kind: "json", schema: errorSchema } },
-    ];
-  }
-
-  export type RetrieveBlockChildrenRequest = {
-    /**
-     * The ID of the block whose children to retrieve. This can be a page ID to retrieve page
-     * content.
-     */
-    blockId: string;
-    /** Pagination cursor to continue fetching results. */
-    startCursor?: string;
-    /** Maximum number of blocks to return (max 100). */
-    pageSize?: number;
-    /**
-     * The version of the Notion API to use. The current version is 2022-06-28. This header is
-     * required for all API requests.
-     *
-     * @default "2022-06-28"
-     */
-    notionVersion?: string;
-  };
-
-  export const retrieveBlockChildrenRequestSchema: Schema<RetrieveBlockChildrenRequest> = s.lazySchema(() =>
-    s.object<RetrieveBlockChildrenRequest>({
-      blockId: s.string(),
-      startCursor: s.optional(s.string()),
-      pageSize: s.optional(s.int().check(s.lte(100))),
-      notionVersion: s.defaulted(s.string(), "2022-06-28"),
-    }),
-  );
-
-  export class RetrieveBlockChildrenError extends ApiError {
-    declare readonly payload:
-      | Declared<"error", Error>
-      | Declared<"error2", Error>
-      | Declared<"error3", Error>
-      | Undeclared;
-
-    static readonly errors: ErrorDecoders<RetrieveBlockChildrenError> = [
-      { on: 401, kind: "error", decode: { kind: "json", schema: errorSchema } },
-      { on: 404, kind: "error2", decode: { kind: "json", schema: errorSchema } },
-      { on: 429, kind: "error3", decode: { kind: "json", schema: errorSchema } },
-    ];
-  }
-
-  export type UpdateBlockRequest = {
-    /** The ID of the block to update. */
-    blockId: string;
-    /**
-     * The version of the Notion API to use. The current version is 2022-06-28. This header is
-     * required for all API requests.
-     *
-     * @default "2022-06-28"
-     */
-    notionVersion?: string;
-    body: BlocksRequest;
-  };
-
-  export class UpdateBlockError extends ApiError {
-    declare readonly payload:
-      | Declared<"error", Error>
-      | Declared<"error2", Error>
-      | Declared<"error3", Error>
-      | Declared<"error4", Error>
-      | Undeclared;
-
-    static readonly errors: ErrorDecoders<UpdateBlockError> = [
-      { on: 400, kind: "error", decode: { kind: "json", schema: errorSchema } },
-      { on: 401, kind: "error2", decode: { kind: "json", schema: errorSchema } },
-      { on: 404, kind: "error3", decode: { kind: "json", schema: errorSchema } },
-      { on: 429, kind: "error4", decode: { kind: "json", schema: errorSchema } },
-    ];
+  /**
+   * Users represent people or bots in a Notion workspace. Person users are human members of the
+   * workspace, while bot users represent API integrations. Use these endpoints to list users,
+   * retrieve specific users, or get information about the current bot integration.
+   */
+  get users(): Users {
+    return (this.#users ??= new Users(this.#rawClient, this.#servers, this.#auth));
   }
 }
